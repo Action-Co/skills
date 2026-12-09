@@ -92,3 +92,12 @@
     a { overflow-wrap: anywhere; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .page-head { background-image: none; } }
+
+  @media screen {
+    html[data-surface-treatment="floating"] .page-head { border-top: 4px solid var(--theme-color-art-primary); }
+    html[data-surface-treatment="floating"] section,
+    html[data-surface-treatment="floating"] .card {
+      border-top: 4px solid var(--theme-color-art-primary);
+      box-shadow: var(--theme-effect-cardShadow, none);
+    }
+  }

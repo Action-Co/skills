@@ -15,12 +15,17 @@
       <button class="icon demo-settings-open" id="demo-settings-open" aria-label="Settings" aria-haspopup="dialog" aria-controls="demo-settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.6 2.2-1.5.9-2.2-.6-2.5 4.3 1.6 1.6v1.8l-1.6 1.6 2.5 4.3 2.2-.6 1.5.9.6 2.2h5l.6-2.2 1.5-.9 2.2.6 2.5-4.3-1.6-1.6v-1.8l1.6-1.6-2.5-4.3-2.2.6-1.5-.9L14.5 3Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
     <nav class="home-nav" id="home-menu" aria-label="Home"></nav>
-    <div class="source-picker" role="group" aria-label="Data sources">
+    <label class="source-picker" for="data-source">
       <span>Data source</span>
-      <button id="source-tableau" aria-pressed="true">Tableau Public</button>
-      <button id="source-owid" aria-pressed="false">Our World in Data</button>
-      <button id="source-world-bank" aria-pressed="false">World Bank</button>
-    </div>
+      <span class="select-control">
+      <select id="data-source">
+        <option value="tableau">Tableau Public</option>
+        <option value="owid">Our World in Data</option>
+        <option value="world-bank">World Bank</option>
+      </select>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </span>
+    </label>
     <nav id="menu" aria-label="Demo navigation"></nav>
     <div class="panel-foot">
       <div id="agent-note"></div>
@@ -44,51 +49,49 @@
     <div class="work">
     <main class="stage" id="stage">
       <section class="view welcome active" id="view-welcome">
-        <div>
-          <h1>Welcome to Tabby</h1>
-          <p class="sub">Explore your data with a chart and a conversation.</p>
-          <p>Choose a demo to get started, then ask questions beside the chart.</p>
+        <div class="welcome-intro">
+          <h1>Explore with Tabby</h1>
+          <p class="sub">Explore hospital operations and ask questions beside your data.</p>
+          <p class="welcome-alternatives">More demos are available in the sidebar.</p>
+        </div>
+        <section class="welcome-demos featured-demo" id="welcome-healthcare" aria-labelledby="welcome-healthcare-title" hidden>
+          <p class="kicker">Healthcare · Tableau Public</p>
+          <h2 id="welcome-healthcare-title">Hospital operations</h2>
+          <p>Explore ER visits, wait times, and referrals using synthetic data.</p>
+          <button id="welcome-healthcare-run" aria-label="Explore hospital operations dashboard" disabled>Explore dashboard <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        </section>
+        <section class="welcome-questions" id="welcome-healthcare-questions" aria-labelledby="welcome-questions-title" hidden>
+          <h2 id="welcome-questions-title">Questions to explore</h2>
+          <p id="welcome-question-help">Choose a question to open the dashboard and prepare a draft in Ask Tabby. Send it when you’re ready.</p>
+          <ul>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-performance" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/></svg>
+              <span class="question-card-title">Compare periods</span>
+              <span class="question-card-text" id="healthcare-question-performance">How did visits, admission rate, wait time, and satisfaction change from the prior period?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-referrals" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-4h14v4"/></svg>
+              <span class="question-card-title">Explore referrals</span>
+              <span class="question-card-text" id="healthcare-question-referrals">Which departments received the most referrals in the selected period?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-briefing" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6m-6 4h6"/></svg>
+              <span class="question-card-title">Prepare a briefing</span>
+              <span class="question-card-text" id="healthcare-question-briefing">What are the main findings for an operations briefing?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+          </ul>
+        </section>
+        <details class="welcome-help" open>
+          <summary>How it works</summary>
           <ul class="how">
             <li><strong>Switch sources</strong> anytime in the sidebar. Tabby uses one active source at a time.</li>
             <li id="how-agent"><strong>Ask follow-up questions</strong> when an AI agent is running alongside the demo.</li>
           </ul>
           <p class="fine">Public demo data needs no provider sign-in. Ask Tabby uses your configured AI assistant.</p>
-        </div>
-        <div class="welcome-demos" role="group" aria-labelledby="demo-picker-title">
-          <div class="demo-picker-head">
-            <h2 id="demo-picker-title">Choose a demo</h2>
-            <p>Pick a source and start exploring.</p>
-          </div>
-          <section class="demo-choice" aria-labelledby="welcome-tableau-title">
-            <div class="demo-choice-copy">
-              <p class="kicker">Tableau Public</p>
-              <h3 id="welcome-tableau-title">Superstore</h3>
-              <p>Sales, profit, and operations. Choose a dashboard or executive summary.</p>
-            </div>
-            <div class="demo-choice-controls">
-              <label class="visually-hidden" for="welcome-tableau-demo">Choose a Tableau demo</label>
-              <select id="welcome-tableau-demo" disabled><option>Loading demos…</option></select>
-              <button id="welcome-tableau-run" aria-label="Run Tableau demo" disabled>Open <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
-            </div>
-            <p class="status-line" id="welcome-box" data-state="loading"><span class="spinner" aria-hidden="true"></span><span id="welcome-status" role="status">Superstore Overview is loading in the background…</span></p>
-          </section>
-          <section class="demo-choice" aria-labelledby="welcome-owid-title">
-            <div class="demo-choice-copy">
-              <p class="kicker">Our World in Data</p>
-              <h3 id="welcome-owid-title">Life expectancy</h3>
-              <p>Compare countries and years.</p>
-            </div>
-            <button id="welcome-owid-run" aria-label="Run life expectancy demo">Open <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
-          </section>
-          <section class="demo-choice" aria-labelledby="welcome-wb-title">
-            <div class="demo-choice-copy">
-              <p class="kicker">World Bank</p>
-              <h3 id="welcome-wb-title">GDP per capita</h3>
-              <p>Compare inflation-adjusted output per person.</p>
-            </div>
-            <button id="welcome-wb-run" aria-label="Run GDP per capita demo">Open <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
-          </section>
-        </div>
+        </details>
       </section>
 
       <section class="view dash owid-view" id="view-owid-life-expectancy" aria-labelledby="owid-title" tabindex="0" inert>
@@ -289,6 +292,7 @@ const SUMMARY = 'summary';
 const ASK = 'ask'; // the full-page Ask Tabby view
 const OWID = 'owid-life-expectancy';
 const WB = 'world-bank-gdp';
+const HEALTHCARE = 'healthcare-er';
 const countryPicker = { selected: [], open: false, active: -1 };
 const wbCountryPicker = { selected: [], open: false, active: -1 };
 
@@ -305,7 +309,7 @@ function nameOf(id) {
   if (id === OWID) return 'OWID · Life expectancy';
   if (id === WB) return 'World Bank · GDP per capita';
   const d = state.demos.find((x) => x.id === id);
-  return d ? 'Superstore ' + split(d.label).name : id;
+  return d ? (d.contextName || 'Superstore ' + split(d.label).name) : id;
 }
 
 async function api(path, method = 'GET') {
@@ -357,15 +361,33 @@ function menuGroup(id, label) {
 }
 function renderMenu(withChat) {
   $('home-menu').append(menuItem('welcome', 'Welcome', 'What Tabby is and how this demo works'));
-  const demos = menuGroup('superstore', 'Tableau Public');
+  const demos = sourceMenu('superstore', 'Tableau Public dashboards');
   demos.append(menuItem(SUMMARY, 'Executive summary', 'All six dashboards at once, then a one-page report'));
   for (const d of state.demos) {
     const { name, detail } = split(d.label);
     demos.append(menuItem(d.id, name, detail));
   }
-  menuGroup('owid', 'Our World in Data').append(menuItem(OWID, 'Life expectancy', 'Country comparisons with an explicit analysis scope'));
-  menuGroup('world-bank', 'World Bank').append(menuItem(WB, 'GDP per capita', 'Inflation-adjusted output per person'));
+  sourceMenu('owid', 'Our World in Data charts').append(menuItem(OWID, 'Life expectancy', 'Country comparisons with an explicit analysis scope'));
+  sourceMenu('world-bank', 'World Bank charts').append(menuItem(WB, 'GDP per capita', 'Inflation-adjusted output per person'));
   if (withChat) renderChatMenu();
+}
+function sourceMenu(id, label) {
+  const items = document.createElement('div');
+  items.className = 'group-items';
+  items.id = 'group-' + id;
+  items.setAttribute('role', 'group');
+  items.setAttribute('aria-label', label);
+  $('menu').append(items);
+  return items;
+}
+function syncSourceNavigation() {
+  document.body.dataset.source = state.source;
+  $('data-source').value = state.source;
+  for (const [group, provider] of [['superstore', 'tableau'], ['owid', 'owid'], ['world-bank', 'world-bank']]) {
+    // Source groups have no collapse heading; old saved collapse choices must
+    // not hide their contents. Ask Tabby's collapsible history stays separate.
+    if ($('group-' + group)) $('group-' + group).hidden = state.source !== provider;
+  }
 }
 function renderChatMenu() {
   if ($('chat-list')) return;
@@ -388,7 +410,6 @@ function setStatus(id, status) {
     button.querySelector('.nav-status').textContent = label ? ' — ' + label : '';
     button.title = [button.querySelector('.title').textContent, label].filter(Boolean).join(' — ');
   }
-  if (id === 'overview') renderWelcome(status);
   if (!$('ctx-menu').hidden) renderContextMenu();
   if (id === state.current) renderNow();
 }
@@ -427,15 +448,7 @@ function show(id) {
   if (id === OWID) state.source = 'owid';
   else if (id === WB) state.source = 'world-bank';
   else if (id === SUMMARY || state.demos.some((d) => d.id === id)) state.source = 'tableau';
-  document.body.dataset.source = state.source;
-  $('source-tableau').setAttribute('aria-pressed', String(state.source === 'tableau'));
-  $('source-owid').setAttribute('aria-pressed', String(state.source === 'owid'));
-  $('source-world-bank').setAttribute('aria-pressed', String(state.source === 'world-bank'));
-  for (const [group, provider] of [['superstore', 'tableau'], ['owid', 'owid'], ['world-bank', 'world-bank']]) {
-    const hidden = state.source !== provider;
-    if ($('group-head-' + group)) $('group-head-' + group).hidden = hidden;
-    if ($('group-' + group)) $('group-' + group).hidden = hidden || collapsedGroups.has(group);
-  }
+  syncSourceNavigation();
   setContextMenu(false);
   setCountryMenu(false);
   wbSetCountryMenu(false);
@@ -913,9 +926,11 @@ $('wb-form').addEventListener('submit', async (e) => {
 for (const id of ['wb-from', 'wb-to']) $(id).addEventListener('input', markWbScopeDirty);
 $('wb-reset').addEventListener('click', resetWbChart);
 $('wb-refresh').addEventListener('click', () => loadWb(true));
-$('source-tableau').addEventListener('click', () => select('overview'));
-$('source-owid').addEventListener('click', () => select(OWID));
-$('source-world-bank').addEventListener('click', () => select(WB));
+function selectSource(source) {
+  const target = { tableau: 'overview', owid: OWID, 'world-bank': WB }[source];
+  if (typeof target === 'string') select(target);
+}
+$('data-source').addEventListener('change', (event) => selectSource(event.target.value));
 
 // A dashboard view: title, what the dashboard shows and who uses it, then
 // the live dashboard. Returns the area the dashboard goes in.
@@ -925,11 +940,17 @@ function dashFrame(id) {
   if (frame) return frame;
   const d = state.demos.find((x) => x.id === id) || {};
   view.classList.add('dash');
-  view.innerHTML = '<header class="dash-head"><p class="kicker">Superstore dashboard</p><h1></h1><p class="about"></p><p class="meta"></p></header><div class="dash-frame"></div>';
+  view.innerHTML = '<header class="dash-head"><p class="kicker"></p><h1></h1><p class="about"></p><p class="meta"></p></header><div class="dash-frame"></div>';
+  view.querySelector('.kicker').textContent = d.kicker || 'Superstore dashboard';
   view.querySelector('h1').textContent = d.label ? split(d.label).name : nameOf(id);
   const about = view.querySelector('.about');
   if (d.description) about.textContent = d.description; else about.remove();
-  view.querySelector('.meta').textContent = (d.audience ? 'Used by ' + d.audience + ' · ' : '') + 'Superstore sample data on Tableau Public';
+  view.querySelector('.meta').textContent = (d.audience ? 'Used by ' + d.audience + ' · ' : '') + (d.sourceNote || 'Superstore sample data on Tableau Public');
+  if (d.sourceUrl) {
+    const link = document.createElement('a');
+    link.href = d.sourceUrl; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Dashboard source';
+    view.querySelector('.meta').append(' · ', link);
+  }
   return view.querySelector('.dash-frame');
 }
 
@@ -964,18 +985,7 @@ async function openDemo(id, { replay = false } = {}) {
   }
 }
 
-// Default demo: Superstore Overview loads in the background and the welcome
-// page shows its progress. The presenter opens it when they're ready.
-const WELCOME_STATUS = {
-  loading: ['loading', 'Superstore Overview is loading in the background…'],
-  live: ['ready', 'Superstore Overview is ready. Open it whenever you like.'],
-  error: ['error', 'Superstore Overview didn’t load. Check the internet connection, then try again.'],
-};
-function renderWelcome(status) {
-  const [boxState, text] = WELCOME_STATUS[status] || WELCOME_STATUS.loading;
-  $('welcome-box').dataset.state = boxState;
-  $('welcome-status').textContent = text;
-}
+// Default demo: the featured healthcare dashboard opens on demand.
 
 // --- Executive summary ---------------------------------------------------
 // Progress mark for a summary tile: spinner while analyzing, check when done.
@@ -1002,7 +1012,7 @@ async function runSummary() {
   reportMessage('The report is being generated…', 'It appears here when all six dashboards are done.', true);
   const grid = $('summary-grid');
   grid.innerHTML = '';
-  for (const d of state.demos) {
+  for (const d of state.demos.filter(d => d.inSummary !== false)) {
     const { name } = split(d.label);
     const cell = document.createElement('div');
     cell.className = 'cell';
@@ -1133,29 +1143,27 @@ $('replay').addEventListener('click', () => {
   else if (state.current === SUMMARY) runSummary();
   else openDemo(state.current, { replay: true });
 });
-function renderWelcomeChoices() {
-  const picker = $('welcome-tableau-demo');
-  picker.innerHTML = '';
-  for (const demo of [...state.demos, { id: SUMMARY, label: 'Executive summary — All six dashboards and a report' }]) {
-    const option = document.createElement('option');
-    option.value = demo.id;
-    option.textContent = demo.label;
-    picker.append(option);
-  }
-  picker.value = state.demos.some((d) => d.id === 'overview') ? 'overview' : picker.options[0]?.value || '';
-  picker.disabled = !picker.value;
-  $('welcome-tableau-run').disabled = !picker.value;
+function renderWelcomeDemo() {
+  const hasHealthcare = state.demos.some(d => d.id === HEALTHCARE);
+  $('welcome-healthcare').hidden = !hasHealthcare;
+  $('welcome-healthcare-questions').hidden = !hasHealthcare;
+  $('welcome-healthcare-run').disabled = !hasHealthcare;
 }
-$('welcome-tableau-run').addEventListener('click', () => {
-  const id = $('welcome-tableau-demo').value;
-  if (!id) return;
-  if (id !== SUMMARY && state.items[id]?.status === 'error') {
-    show(id);
-    openDemo(id, { replay: true });
-  } else select(id);
+$('welcome-healthcare-run').addEventListener('click', () => select(HEALTHCARE));
+async function previewHealthcareQuestion(question) {
+  if (!state.demos.some(d => d.id === HEALTHCARE)) return;
+  select(HEALTHCARE);
+  await openChat(null, { page: false });
+  // A different navigation/chat selected during setup owns the composer now.
+  if (state.current !== HEALTHCARE || chat.id !== null) return;
+  const input = $('chat-input');
+  input.value = question;
+  autosize();
+  input.focus();
+}
+document.querySelectorAll('[data-healthcare-question]').forEach(button => {
+  button.addEventListener('click', () => previewHealthcareQuestion(button.querySelector('.question-card-text').textContent.trim()));
 });
-$('welcome-owid-run').addEventListener('click', () => select(OWID));
-$('welcome-wb-run').addEventListener('click', () => select(WB));
 
 // --- Ask Tabby -------------------------------------------------------------
 // The chat drawer talks to the agent through /api/chats. Answers stream in as
@@ -1235,7 +1243,19 @@ function introText() {
   if (state.source === 'owid') return 'Ask about life expectancy using the countries and years applied above the chart. To change the comparison, apply a new scope first.';
   return chat.context.length
     ? `Tabby is looking at ${namesOf(chat.context)} with you. Ask about ${chat.context.length > 1 ? 'them' : 'it'} and watch the dashboard respond.`
-    : 'Tabby answers from the live Superstore dashboards and drives them on screen while it works.';
+    : 'Choose a dashboard for business or healthcare questions, then watch it respond as Tabby works.';
+}
+
+function tableauSuggestions() {
+  const selected = state.demos.filter(d => chat.context.some(c => c.id === d.id));
+  if (selected.length === 1 && selected[0].suggestions?.length) return selected[0].suggestions;
+  // A mixed context needs neutral prompts; sales questions would imply the ER has sales data.
+  if (selected.some(d => d.inSummary === false)) return [
+    'Summarize each selected dashboard separately, including its current scope and source.',
+    'What limitations should I understand before comparing these dashboards?',
+    'Create a report with a separate section and source for each dashboard.',
+  ];
+  return SUGGESTIONS;
 }
 // A divider in the conversation whenever the dashboards being asked about change.
 function contextNote(list) {
@@ -1476,10 +1496,10 @@ function renderIntro() {
     'Which country had the highest GDP per capita in the final year?',
     'Are any observations missing in this comparison?',
   ] : state.source === 'owid' ? [
-    'How did life expectancy change over the selected years for each country?',
-    'Which selected country had the highest life expectancy in the final year?',
-    'Are there any missing observations in this comparison?',
-  ] : SUGGESTIONS;
+    'How did life expectancy change for each selected country, and how did the gap between countries change?',
+    'Which selected country had the highest life expectancy in the final year? Note any missing observations.',
+    'Create a population-health briefing from this life expectancy comparison, with the applied scope and data limitations.',
+  ] : tableauSuggestions();
   for (const q of suggestions) {
     const b = document.createElement('button');
     b.className = 'chip';
@@ -2295,7 +2315,7 @@ $('setup').addEventListener('close', () => {
   const cfg = await api('/api/config');
   if (typeof TabbyDemoThemes !== 'undefined') await TabbyDemoThemes.initialize(cfg.demoThemes);
   state.demos = cfg.demos;
-  renderWelcomeChoices();
+  renderWelcomeDemo();
   if (!cfg.pdf) {
     pdfUnavailableReason = cfg.pdfUnavailableReason || 'Install Google Chrome to download PDF';
     $('dl-pdf').disabled = true;
@@ -2306,7 +2326,6 @@ $('setup').addEventListener('close', () => {
   applyAgent(cfg.agent);
   resumeSetup();
   show('welcome');
-  openDemo('overview');
 })();
 </script>
 </body>

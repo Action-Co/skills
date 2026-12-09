@@ -1,5 +1,9 @@
 # Tabby theme packages
 
+Available packages: Action, Apple and [Aetna](aetna/README.md). Aetna uses a
+deliberate light appearance, purple actions, locally served CVS Health Sans,
+and the optional floating-surface recipe. It adds no runtime dependency.
+
 The application shell loads a local, versioned brand package before returning
 HTML. Action is the fallback; demo launch settings currently select Apple for
 review. No frontend framework, build step, or additional dependency is required.
@@ -74,6 +78,12 @@ the user reverted the electric-blue primary-button trial.
 - `component.*`: independent insets for sidebar, toolbar, chat, composer, dialog,
   and the floating Ask button's shadow.
 - `effect.glow` and `motion.panel`: existing effects and panel transition.
+- Optional `color.border.control` separates input boundaries from decorative
+  edges; it falls back to `color.border`. Optional `effect.cardShadow` defaults
+  to no shadow. Existing packages need neither token.
+- Optional `components.surfaceTreatment: "floating"` adds soft surface depth,
+  uses the sidebar material fill, and adds accent top rules to the welcome card,
+  dialogs and summary cards. Omitted or `"flat"` retains existing styling.
 - `material.sidebar.fill`, `material.toolbar.fill`, `material.chrome.blur`:
   opt-in translucent chrome fills and blur radius. Use opaque values and zero
   blur for solid packages. Chat and data surfaces are separate.
@@ -155,7 +165,10 @@ Report content, tables, sources, timestamps, and custom footers are preserved.
 The default Action attribution and logo are replaced in themed delivery.
 Custom HTML artifacts outside the known report shell are left intact.
 
-HTML downloads contain their styles. Native PDF printing uses the same themed
+HTML downloads contain their styles. Local font stylesheets are inlined and
+their flat WOFF2 references are embedded as data URLs, so local package fonts
+travel with HTML downloads and staged PDF input. External Google font links
+keep their existing behavior. Native PDF printing uses the same themed
 HTML, temporarily staged in an isolated directory; the original artifacts and
 older PDFs are not overwritten. The in-process PDF cache is keyed by source path
 and exact themed content, so new source content or theme values invalidate it.

@@ -12,6 +12,7 @@ import { createReportStyler } from "./report-theme.ts";
 import { loadTheme, renderThemedPage, themeSelection } from "./theme.ts";
 import { createDemoThemes } from "./demo-themes.ts";
 import { createTableauSessionLoader, type TableauSession } from "./tableau-sessions.ts";
+import { buildDemoCatalog, demoSourceContext, type Demo } from "./demo-catalog.ts";
 import { createOwidSource, OWID_ID, owidPrompt, owidProvenance, type PreparedOwid } from "./owid.ts";
 import { createWorldBankSource, WORLD_BANK_ID, worldBankPrompt, worldBankProvenance, type PreparedWorldBank } from "./world-bank.ts";
 import { exportPdf, pdfExportUnavailableReason } from "../../plugins/tableau-analytics/skills/view-tableau-dashboard/src/report-export.ts";
@@ -21,7 +22,7 @@ const APP_DIR = import.meta.dir;
 const themeConfig = readFileSync(join(APP_DIR, "..", "tabby-demo.conf"), "utf8");
 const theme = loadTheme({ requested: themeSelection(themeConfig, process.env.TABBY_THEME) });
 const demoThemes = createDemoThemes({ config: themeConfig, defaultBrand: theme.brand,
-  labels: { action: "Action", apple: "Apple" } });
+  labels: { action: "Action", apple: "Apple", aetna: "Aetna" } });
 const pageTemplate = readFileSync(join(APP_DIR, "index.html"), "utf8")
   .replace("<!-- TABBY_DEMO_THEME_SWITCHER -->", demoThemes.markup)
   .replace("<!-- TABBY_DEMO_THEME_SCRIPT -->", demoThemes.enabled ? '<script src="/demo-theme-switcher.js"></script>' : "");
@@ -52,7 +53,6 @@ const WORKFLOW = "daily-executive-summary";
 const owid = createOwidSource(join(VIEW_DIR, "temp/owid"));
 const worldBank = createWorldBankSource(join(VIEW_DIR, "temp/world-bank"));
 
-type Demo = { id: string; label: string; url: string; script?: string; description?: string; audience?: string };
 type StepState = "ok" | "error" | "retrying";
 type Summary = {
   running: boolean;
@@ -66,23 +66,17 @@ type Summary = {
 // The demo list comes from the workflow in scripts.json, so dashboards added
 // there show up in the menu automatically. The title-area copy shown above
 // each dashboard comes from demo/dashboards.json (optional per dashboard).
+// That file may also register standalone demos outside the summary workflow.
 function loadDemos(): Demo[] {
   const all = JSON.parse(readFileSync(join(VIEW_DIR, "scripts.json"), "utf8"));
-  let about: Record<string, { description?: string; audience?: string }> = {};
+  let about = {};
   try {
     about = JSON.parse(readFileSync(join(APP_DIR, "..", "dashboards.json"), "utf8"));
   } catch {
     // No descriptions: dashboards show their title only.
   }
   const wf = all.find((s: { name: string }) => s.name === WORKFLOW);
-  return (wf?.steps ?? []).map((st: { name: string; label?: string; url: string; script?: string }) => ({
-    id: st.name,
-    label: st.label || st.name,
-    url: st.url,
-    script: st.script,
-    description: about[st.name]?.description,
-    audience: about[st.name]?.audience,
-  }));
+  return buildDemoCatalog(wf?.steps ?? [], about);
 }
 
 const demos = loadDemos();
@@ -231,7 +225,7 @@ function workflowReportUrl(stdout: string): string | null {
 function summaryStatus(): Response {
   if (!summary) return json({ running: false, steps: [] });
   const since = summary.startedAt - 1000;
-  const steps = demos.map((d) => ({
+  const steps = demos.filter(d => d.inSummary).map((d) => ({
     id: d.id,
     label: d.label,
     tabUrl: workflowTab(d.url, since),
@@ -1055,7 +1049,7 @@ function contextFor(ids: unknown): ChatContext[] {
   const list = Array.isArray(ids) ? ids : ids ? [ids] : [];
   return demos
     .filter((d) => list.includes(d.id))
-    .map((d) => ({ id: d.id, name: "Superstore " + d.label.split(" — ")[0], source: "tableau" as const }));
+    .map((d) => ({ id: d.id, name: d.contextName, source: "tableau" as const }));
 }
 
 // Tells the agent which dashboards to answer from. The saved message keeps
@@ -1067,8 +1061,10 @@ function withContext(text: string, context: ChatContext[]): string {
     return `${c.name}${session ? ` (dashboard session ${session})` : " (opening in the demo window; wait for it with tableau-viz.sh ls)"}`;
   });
   const which = named.length === 1 ? `the ${named[0]} dashboard` : `these dashboards: ${named.join("; ")}`;
+  const notes = context.map(c => demos.find(d => d.id === c.id)).filter((d): d is Demo => Boolean(d))
+    .map(d => `${d.contextName}: ${demoSourceContext(d)}`).join("\n");
   return `[Source: Tableau Public. This is the only active provider for this message. Ignore OWID and World Bank data from earlier messages. Context: the presenter wants answers from ${which}. `
-    + `Answer from ${context.length === 1 ? "it" : "them"} unless the question clearly asks about something else.]\n\n${text}`;
+    + `Answer from ${context.length === 1 ? "it" : "them"} unless the question clearly asks about something else.]\n${notes}\n\n${text}`;
 }
 
 // --- CSV uploads ----------------------------------------------------------------
@@ -1315,7 +1311,8 @@ Bun.serve({
         chat: Boolean(agent),
         pdf: !pdfUnavailableReason(),
         pdfUnavailableReason: pdfUnavailableReason(),
-        demos: demos.map(({ id, label, description, audience }) => ({ id, label, description, audience })),
+        demos: demos.map(({ id, label, description, audience, kicker, contextName, inSummary, sourceNote, sourceUrl, suggestions }) =>
+          ({ id, label, description, audience, kicker, contextName, inSummary, sourceNote, sourceUrl, suggestions })),
       });
     }
     if (pathname === "/api/owid/life-expectancy" && req.method === "GET"

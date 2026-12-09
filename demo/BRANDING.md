@@ -1,5 +1,27 @@
 # Tabby brand packages
 
+## Aetna addition — December 9, 2026
+
+The [Aetna package](app/themes/aetna/README.md) adapts public Anatomy light-mode
+tokens using the existing contract, loader, switcher and report adapter. The
+demo allowlist is now `action,apple,aetna`; the launch default stays Apple.
+No changes were made to the approved Apple package or its baseline. Aetna's
+package awaits user visual review before an approved baseline is captured.
+
+The user's follow-up review requested purple actions, a cool canvas, softer
+sidebar and card edges, floating card shadows, purple top rules and actual Aetna
+typography. The package now includes CVS Health Sans from public Anatomy assets
+and selects an optional shared floating-surface recipe. Separate decorative and
+control borders preserve legibility. Local package fonts are embedded in report
+downloads. The [Aetna notes](app/themes/aetna/README.md) preserve the initial
+source mapping and document the revision.
+
+Healthcare examples are independent of brand selection. The
+[Hospital ER guide](docs/healthcare-er.md) records the public synthetic source,
+observed fields, limitations and presenter sequence. Adding that dashboard did
+not extend the fixed six-view Superstore summary workflow.
+
+
 Working implementation plan — December 8, 2026.
 
 ## Objective

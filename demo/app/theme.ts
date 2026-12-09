@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LEGACY_ALIASES, TOKEN_SPEC, type ThemeToken, type ThemeTokens } from "./theme-token-spec.ts";
+import { LEGACY_ALIASES, TOKEN_SPEC, OPTIONAL_TOKEN_SPEC, type ThemeToken, type ThemeTokens } from "./theme-token-spec.ts";
 
 export type Appearance = "light" | "dark";
 export interface BrandPackage {
@@ -20,7 +20,7 @@ export interface BrandPackage {
   appearances?: Partial<Record<Appearance, Partial<ThemeTokens>>>;
   increasedContrast?: Partial<ThemeTokens>;
   increasedContrastByAppearance?: Partial<Record<Appearance, Partial<ThemeTokens>>>;
-  components: { sidebarSelection: "rail" | "fill"; chrome?: "solid" | "translucent"; atmosphere?: "none" | "aurora" };
+  components: { sidebarSelection: "rail" | "fill"; chrome?: "solid" | "translucent"; atmosphere?: "none" | "aurora"; surfaceTreatment?: "flat" | "floating" };
   reference: { status: string; sources: string[]; notes: string };
 }
 
@@ -42,7 +42,7 @@ function token(value: unknown, name: ThemeToken) {
   text(value, `tokens.${name}`);
   if (value.length > 300 || /[;{}<>@\\\n\r]/.test(value) || /\/\*|\*\//.test(value)
       || /(?:url|var|expression)\s*\(/i.test(value)) throw new Error(`Unsafe CSS value for ${name}`);
-  const kind = TOKEN_SPEC[name];
+  const kind = { ...TOKEN_SPEC, ...OPTIONAL_TOKEN_SPEC }[name];
   const unit = "(?:-?(?:\\d*\\.)?\\d+(?:px|rem|em|vw|vh|%)|0)";
   const color = /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|rgba?\([\d.,%\s]+\)|transparent)$/i;
   const dimensions = new RegExp(`^${unit}(?:\\s+${unit}){0,3}$`);
@@ -61,7 +61,7 @@ function token(value: unknown, name: ThemeToken) {
 
 function tokens(value: unknown, path: string, partial = false) {
   const map = object(value, path);
-  keys(map, Object.keys(TOKEN_SPEC), path);
+  keys(map, [...Object.keys(TOKEN_SPEC), ...Object.keys(OPTIONAL_TOKEN_SPEC)], path);
   if (!partial) for (const key of Object.keys(TOKEN_SPEC)) if (!(key in map)) throw new Error(`${path}.${key} is required`);
   for (const [name, value] of Object.entries(map)) token(value, name as ThemeToken);
 }
@@ -114,10 +114,11 @@ export function validateBrand(value: unknown): BrandPackage {
     for (const [name, values] of Object.entries(variants)) tokens(values, `increasedContrastByAppearance.${name}`, true);
   }
   const components = object(brand.components, "components");
-  keys(components, ["sidebarSelection", "chrome", "atmosphere"], "components");
+  keys(components, ["sidebarSelection", "chrome", "atmosphere", "surfaceTreatment"], "components");
   if (!["rail", "fill"].includes(components.sidebarSelection as string)) throw new Error("Unsupported sidebarSelection recipe");
   if (components.chrome !== undefined && !["solid", "translucent"].includes(components.chrome as string)) throw new Error("Unsupported chrome recipe");
   if (components.atmosphere !== undefined && !["none", "aurora"].includes(components.atmosphere as string)) throw new Error("Unsupported atmosphere recipe");
+  if (components.surfaceTreatment !== undefined && !["flat", "floating"].includes(components.surfaceTreatment as string)) throw new Error("Unsupported surface treatment");
   const reference = object(brand.reference, "reference");
   keys(reference, ["status", "sources", "notes"], "reference");
   text(reference.status, "reference.status"); text(reference.notes, "reference.notes");
@@ -199,7 +200,7 @@ export function renderThemedPage(template: string, brand: BrandPackage, appearan
   const logo = safe.identity.logoUrl
     ? `<img src="${escapeHtml(safe.identity.logoUrl)}" alt="${escapeHtml(safe.identity.logoAlt)}" onerror="this.remove()">` : "";
   const slots = {
-    "<!-- TABBY_THEME_ATTRIBUTES -->": `data-theme="${safe.id}" data-sidebar-selection="${safe.components.sidebarSelection}" data-chrome="${safe.components.chrome ?? "solid"}" data-atmosphere="${safe.components.atmosphere ?? "none"}"`,
+    "<!-- TABBY_THEME_ATTRIBUTES -->": `data-theme="${safe.id}" data-sidebar-selection="${safe.components.sidebarSelection}" data-chrome="${safe.components.chrome ?? "solid"}" data-atmosphere="${safe.components.atmosphere ?? "none"}" data-surface-treatment="${safe.components.surfaceTreatment ?? "flat"}"`,
     "<!-- TABBY_THEME_HEAD -->": head,
     "<!-- TABBY_THEME_LOGO -->": logo,
     "<!-- TABBY_THEME_ATTRIBUTION -->": escapeHtml(safe.identity.attribution),

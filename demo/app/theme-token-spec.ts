@@ -131,8 +131,14 @@ export const TOKEN_SPEC = {
   "color.selection.foreground": "color"
 } as const;
 
-export type ThemeToken = keyof typeof TOKEN_SPEC;
-export type ThemeTokens = Record<ThemeToken, string>;
+// Optional roles keep older complete packages valid when a new treatment needs
+// a distinction between decorative edges, control boundaries and card depth.
+export const OPTIONAL_TOKEN_SPEC = {
+  "color.border.control": "color",
+  "effect.cardShadow": "shadow",
+} as const;
+export type ThemeToken = keyof typeof TOKEN_SPEC | keyof typeof OPTIONAL_TOKEN_SPEC;
+export type ThemeTokens = Record<keyof typeof TOKEN_SPEC, string> & Partial<Record<keyof typeof OPTIONAL_TOKEN_SPEC, string>>;
 
 export const LEGACY_ALIASES = {
   "surface": "color.surface.page",

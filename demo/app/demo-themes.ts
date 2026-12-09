@@ -35,6 +35,7 @@ export function createDemoThemes(options: {
         attributes: {
           theme: brand.id, sidebarSelection: brand.components.sidebarSelection,
           chrome: brand.components.chrome ?? "solid", atmosphere: brand.components.atmosphere ?? "none",
+          surfaceTreatment: brand.components.surfaceTreatment ?? "flat",
         },
         identity: { ...brand.identity, logoUrl: brand.identity.logoUrl ? assetUrl(id, brand.identity.logoUrl) : null },
         fontStylesheets: brand.fontStylesheets.map(url => assetUrl(id, url)),

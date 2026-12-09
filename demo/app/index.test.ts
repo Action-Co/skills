@@ -64,6 +64,120 @@ test("Tabby's shipped page script parses", () => {
   expect(() => new Function(script)).not.toThrow();
 });
 
+test("compact source navigation follows the active provider without changing chat history visibility", () => {
+  const code = script.slice(script.indexOf("function syncSourceNavigation()"), script.indexOf("function renderChatMenu()"));
+  const nodes: Record<string, any> = {
+    'data-source': { value: '' }, 'group-superstore': { hidden: true },
+    'group-owid': { hidden: true }, 'group-world-bank': { hidden: true }, 'group-ask': { hidden: true },
+  };
+  const state = { source: 'tableau' };
+  const body = { dataset: { source: '' } };
+  const sync = runInNewContext(`${code}; syncSourceNavigation;`, {
+    state, document: { body }, $: (id: string) => nodes[id],
+    collapsedGroups: new Set(['superstore', 'owid', 'world-bank', 'ask']),
+  }) as () => void;
+  for (const source of ['tableau', 'owid', 'world-bank', 'tableau']) {
+    state.source = source;
+    sync();
+    expect(nodes['data-source'].value).toBe(source);
+    expect(body.dataset.source).toBe(source);
+    expect(nodes['group-superstore'].hidden).toBe(source !== 'tableau');
+    expect(nodes['group-owid'].hidden).toBe(source !== 'owid');
+    expect(nodes['group-world-bank'].hidden).toBe(source !== 'world-bank');
+    expect(nodes['group-ask'].hidden).toBe(true);
+  }
+});
+
+test("source dropdown routes to the existing source entry views", () => {
+  const code = script.slice(script.indexOf("function selectSource("), script.indexOf("$('data-source').addEventListener"));
+  const selected: string[] = [];
+  const pick = runInNewContext(`${code}; selectSource;`, {
+    OWID: 'owid-life-expectancy', WB: 'world-bank-gdp', select: (id: string) => selected.push(id),
+  }) as (source: string) => void;
+  for (const source of ['tableau', 'owid', 'world-bank', 'unknown', '__proto__']) pick(source);
+  expect(selected).toEqual(['overview', 'owid-life-expectancy', 'world-bank-gdp']);
+});
+
+test("homepage feature is enabled only when its healthcare demo is available", () => {
+  const code = script.slice(script.indexOf("function renderWelcomeDemo()"), script.indexOf("$('welcome-healthcare-run').addEventListener"));
+  for (const healthcare of [true, false]) {
+    const nodes: Record<string, any> = {
+      'welcome-healthcare': { hidden: true },
+      'welcome-healthcare-questions': { hidden: true },
+      'welcome-healthcare-run': { disabled: true },
+    };
+    const demos = [{ id: 'overview', label: 'Overview' }, ...(healthcare ? [{ id: 'healthcare-er', label: 'Hospital ER' }] : [])];
+    runInNewContext(`${code}; renderWelcomeDemo();`, {
+      $: (id: string) => nodes[id], state: { demos }, HEALTHCARE: 'healthcare-er',
+    });
+    expect(nodes['welcome-healthcare'].hidden).toBe(!healthcare);
+    expect(nodes['welcome-healthcare-questions'].hidden).toBe(!healthcare);
+    expect(nodes['welcome-healthcare-run'].disabled).toBe(!healthcare);
+  }
+});
+
+test("healthcare question preview opens the right dashboard and a focused draft without sending", async () => {
+  const code = script.slice(script.indexOf("async function previewHealthcareQuestion("), script.indexOf("document.querySelectorAll('[data-healthcare-question]')"));
+  const state = { demos: [{ id: 'healthcare-er' }], current: 'welcome' };
+  const chat = { id: 'previous-chat' as string | null };
+  const calls: unknown[] = [];
+  const input = { value: '', focus() { calls.push(['focus', this.value]); } };
+  const preview = runInNewContext(`${code}; previewHealthcareQuestion;`, {
+    state, chat, HEALTHCARE: 'healthcare-er', $: () => input,
+    select(id: string) { calls.push(['select', id]); state.current = id; },
+    async openChat(id: null, options: { page: boolean }) { calls.push(['openChat', id, options.page]); chat.id = id; },
+    autosize() { calls.push(['autosize']); },
+    send() { throw new Error('Preview must not send'); },
+    api() { throw new Error('Preview must not create a backend chat or message'); },
+  }) as (question: string) => Promise<void>;
+  await preview('Which departments received the most referrals?');
+  expect(input.value).toBe('Which departments received the most referrals?');
+  expect(calls).toEqual([
+    ['select', 'healthcare-er'], ['openChat', null, false], ['autosize'],
+    ['focus', 'Which departments received the most referrals?'],
+  ]);
+  expect(chat.id).toBeNull();
+  state.demos = [];
+  calls.length = 0;
+  await preview('Unavailable demo');
+  expect(calls).toEqual([]);
+  expect(input.value).toBe('Which departments received the most referrals?');
+});
+
+test("a question preview cannot overwrite the composer after another navigation or chat wins", async () => {
+  const code = script.slice(script.indexOf("async function previewHealthcareQuestion("), script.indexOf("document.querySelectorAll('[data-healthcare-question]')"));
+  for (const change of ['source', 'chat']) {
+    const state = { demos: [{ id: 'healthcare-er' }], current: 'welcome' };
+    const chat = { id: null as string | null };
+    const input = { value: 'Another draft', focus() { throw new Error('Stale preview focused the composer'); } };
+    const preview = runInNewContext(`${code}; previewHealthcareQuestion;`, {
+      state, chat, HEALTHCARE: 'healthcare-er', $: () => input,
+      select(id: string) { state.current = id; },
+      async openChat() { if (change === 'source') state.current = 'world-bank-gdp'; else chat.id = 'other-chat'; },
+      autosize() { throw new Error('Stale preview resized the composer'); },
+    }) as (question: string) => Promise<void>;
+    await preview('An older question');
+    expect(input.value).toBe('Another draft');
+  }
+});
+
+test("healthcare suggestions follow data context rather than the selected brand", () => {
+  const code = script.slice(script.indexOf("function tableauSuggestions()"), script.indexOf("// A divider in the conversation"));
+  const sales = ["Which region is the most profitable?"];
+  const healthcare = ["Summarize ER visits for the selected period."];
+  const demos = [{ id: "overview", inSummary: true }, { id: "healthcare-er", inSummary: false, suggestions: healthcare }];
+  function suggestions(ids: string[]) {
+    return runInNewContext(`${code}; tableauSuggestions();`, {
+      state: { demos }, chat: { context: ids.map(id => ({ id })) }, SUGGESTIONS: sales,
+    }) as string[];
+  }
+  expect(suggestions(["overview"])).toEqual(sales);
+  expect(suggestions(["healthcare-er"])).toEqual(healthcare);
+  expect(suggestions(["overview", "healthcare-er"])).not.toEqual(sales);
+  expect(suggestions(["overview", "healthcare-er"]).join(" ")).toContain("separate");
+  expect(suggestions([])).toEqual(sales);
+});
+
 test("navigation status remains accessible after removing sidebar dots", () => {
   const code = script.slice(script.indexOf("function setStatus("), script.indexOf("// --- Top bar"));
   const label = { textContent: "" };

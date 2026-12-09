@@ -1,5 +1,28 @@
 # Tabby demo launcher
 
+## Aetna and healthcare examples
+
+In **Settings → Demo theme**, select **Aetna** to review the light Anatomy-based
+package alongside Action and Apple. See the [package mapping](app/themes/aetna/README.md).
+The launch default remains Apple; `TABBY_THEME=aetna` selects Aetna on startup.
+
+The homepage offers **Hospital operations → Explore dashboard** directly,
+opening **Hospital ER**, a public dashboard by Shreya Arya using synthetic Real
+World Fake Data. It is the only featured homepage demo. Superstore, Life
+expectancy and GDP per capita remain available through the sidebar. The shorter
+homepage introduction keeps instructions and assistant requirements inside an
+initially expanded **How it works** disclosure below the featured area.
+The **Questions to explore** section below the featured demo provides three
+examples about prior-period KPIs, referral mix and an operations briefing. Select
+a question card to open Hospital ER and prefill a fresh Ask Tabby draft. You can
+edit it and select Send when ready; choosing a card never sends a message or
+creates a saved chat automatically. Ask Tabby offers
+context-specific KPI, referral and operations-report prompts. It is not Aetna
+data. The existing **Life expectancy** source also offers a population-health
+briefing prompt. See [healthcare source notes and walkthrough](docs/healthcare-er.md).
+The executive summary still covers only the six Superstore dashboards.
+
+
 The app shell supports local company theme packages. The demo settings currently
 select Apple for review; Action remains the fallback. Set `THEME=<package-id>` in
 `tabby-demo.conf`, or override it with `TABBY_THEME=<package-id>` before starting
@@ -18,15 +41,17 @@ For the selection rationale and integration boundaries, see the draft
 
 ## Choosing a data source
 
-The home page has a compact **Choose a demo** panel with all three sources.
-In **Superstore**, choose a Tableau dashboard or the executive summary, then
-select **Open**. Select **Open** beside **Life expectancy** or **GDP per capita**
-to launch that chart and its analysis scope.
-You can return to **Welcome** at any time to choose again.
+The homepage features **Hospital operations → Explore dashboard**. To explore
+another source, use the sidebar's **Data source** dropdown and select a dashboard
+or chart below it. The Tableau menu also includes the executive summary.
+Return to **Welcome** at any time to reopen the featured healthcare demo.
 
-**Welcome** stays at the top of the sidebar. The fixed **Data source** picker
+**Welcome** stays at the top of the sidebar. One compact **Data source** dropdown
 underneath it switches between
 **Tableau Public**, **Our World in Data**, and **World Bank**. One provider is active at a time.
+The selected provider's dashboards appear directly below, without a repeated
+source heading. Old source-group collapse preferences do not hide these rows;
+Ask Tabby's conversation history retains its own collapse control.
 The chart changes and the chat's **Using** label follows. Existing messages stay
 in the chat, with a context divider before the next question. Switching providers
 starts a fresh assistant session so prior-source data is not silently reused.
@@ -94,13 +119,16 @@ New data requests need network access; an already loaded chart uses local data.
 
 1. Open this `demo` folder in Finder.
 2. Double-click **Start Tabby Demo.command**. The Tabby demo window opens on the welcome page.
-3. The Superstore Overview dashboard loads and runs in the background while the home page shows its progress. Choose a source in **Choose a demo** and select **Open**. The Tableau row also lets you choose a dashboard or executive summary.
+3. Select **Explore dashboard** in the homepage's Hospital operations card.
+   Other demos and the executive summary are available in the sidebar. Views
+   load when selected; the homepage no longer starts an unrelated Superstore
+   dashboard in the background.
 4. Use the side panel to pick a demo:
    - **Executive summary** runs all six Superstore dashboards side by side, then shows the report. Once it's ready, **Download → HTML** or **PDF** next to the Report tab saves it with the active company theme. HTML works without Chrome; PDF needs Google Chrome and an unrestricted Tabby host.
    - **Overview, Customers, Shipping, Commission Model, Product, Performance** each open one dashboard and drive it on screen. **Run again** replays it. Above each dashboard is its title, a short description of what it shows, and who uses it.
    - **Welcome** goes back to the intro.
 
-   The menu button at the top left hides or shows the side panel. The upper right shows what's on screen now. Each menu group (**Tableau Public**, **Our World in Data**, **Ask Tabby**) collapses with a click on its heading. The source picker remains above the scrolling menu.
+   The menu button at the top left hides or shows the side panel. The upper right shows what's on screen now. The source dropdown remains above the scrolling dashboard menu. **Ask Tabby** history still collapses with a click on its heading.
 5. To ask Tabby questions, Ask Tabby needs an AI agent. The first time, choose **Set up Ask Tabby** in the lower left and pick **ChatGPT** or **Claude**. Tabby installs the agent (about a minute, no admin password) and opens a browser to sign in with that account. When the browser says you're signed in, come back to the Tabby window. Tabby then asks the agent a test question to make sure your account can really use it (signing in to ChatGPT doesn't mean the plan includes Codex), and Ask Tabby turns on by itself. This happens once per Mac.
 
    To change assistants later, choose **Switch AI assistant** in the lower left. The one in use is marked; one that's already installed and signed in switches right away, and one that isn't goes through the same install and sign-in. Past chats stay, and a follow-up in a past chat starts a new conversation with the new assistant. If switching fails, Ask Tabby keeps the assistant it had.

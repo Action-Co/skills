@@ -6,6 +6,22 @@ import { brandedPage } from "../../plugins/tableau-analytics/skills/view-tableau
 
 const apple = loadTheme({ requested: "apple" }).brand;
 
+test("Aetna reports preserve source evidence and use self-contained light styling in HTML and print", async () => {
+  const brand = loadTheme({ requested: "aetna" }).brand;
+  const original = markdownReport({ markdown: "# ER operations\n\nSynthetic RWFD example.\n\n[Source](https://public.tableau.com/app/profile/shreya.arya)" });
+  const html = await createReportStyler(brand)(original);
+  expect(html).toContain('data-report-theme="aetna"');
+  expect(html).toContain("--theme-color-surface-page: #F7F8FC");
+  expect(html).toContain('data-surface-treatment="floating"');
+  expect(html).toContain('font-family: "CVS Health Sans"');
+  expect(html).toContain('url("data:font/woff2;base64,');
+  expect(html).not.toContain('url("cvs-health-sans.woff2")');
+  expect(html).toContain("@media print");
+  expect(html).not.toContain("Kanit");
+  expect(html).not.toContain('href="/theme-assets/');
+  expect(html.match(/<main>([\s\S]*?)<\/main>/)![1]).toBe(original.match(/<main>([\s\S]*?)<\/main>/)![1]);
+});
+
 test("chat and executive report shells take the active theme without changing evidence", async () => {
   const style = createReportStyler(apple);
   for (const original of [

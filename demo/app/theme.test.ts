@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadTheme, renderThemedPage, resolveThemeTokens, themeCss, themeSelection, tokenVariable, validateBrand } from "./theme.ts";
-import { TOKEN_SPEC } from "./theme-token-spec.ts";
+import { TOKEN_SPEC, OPTIONAL_TOKEN_SPEC } from "./theme-token-spec.ts";
 
 const baseline = loadTheme().brand;
 const template = await Bun.file(new URL("./index.html", import.meta.url)).text();
@@ -13,7 +13,7 @@ test("baseline loads and every shared theme variable resolves to a required toke
   expect(baseline.id).toBe("action");
   expect(baseline.tokens["color.surface.page"]).toBe("#0A1044");
   expect(baseline.tokens["typography.family.ui"]).toBe("'Kanit', system-ui, sans-serif");
-  const variables = new Set(Object.keys(TOKEN_SPEC).map(tokenVariable));
+  const variables = new Set([...Object.keys(TOKEN_SPEC), ...Object.keys(OPTIONAL_TOKEN_SPEC)].map(tokenVariable));
   for (const match of sharedCss.matchAll(/var\((--theme-[\w-]+)\)/g)) expect(variables.has(match[1])).toBe(true);
   expect(sharedCss).not.toMatch(/#[\da-f]{6}\b|rgba?\(/i);
   expect(sharedCss).toContain("prefers-reduced-motion: reduce");
@@ -31,6 +31,9 @@ test("incomplete, mistyped, unsafe, and unsupported packages fail validation", (
     (b: any) => { b.contractVersion = 2; },
     (b: any) => { b.components.sidebarSelection = "unknown"; },
     (b: any) => { b.components.tabs = "pill"; },
+    (b: any) => { b.components.surfaceTreatment = "unsupported"; },
+    (b: any) => { b.tokens["effect.cardShadow"] = "url(bad)"; },
+    (b: any) => { b.tokens["color.border.control"] = "not-a-color"; },
     (b: any) => { b.identity.logoUrl = "javascript:alert(1)"; },
     (b: any) => { b.fontStylesheets = ["https://example.com/style.css"]; },
     (b: any) => { b.appearances = { sepia: {} }; },
@@ -167,6 +170,26 @@ function contrast(a: string, b: string) {
   const values = [luminance(a), luminance(b)].sort((a, b) => b - a);
   return (values[0] + .05) / (values[1] + .05);
 }
+test("Aetna stays light with readable core text, controls, focus, selection and status", () => {
+  const loaded = loadTheme({ requested: "aetna" });
+  expect(loaded.fallbackReason).toBeNull();
+  const brand = loaded.brand;
+  expect(themeCss(brand)).not.toContain("prefers-color-scheme");
+  expect(renderThemedPage(template, brand)).not.toContain("family=Kanit");
+  for (const increased of [false, true]) {
+    const t = resolveThemeTokens(brand, "light", increased);
+    for (const background of ["color.surface.page", "color.surface.raised", "color.surface.sunken"] as const) {
+      for (const foreground of ["color.text.primary", "color.text.secondary", "color.text.heading", "color.action.link", "color.status.danger"] as const)
+        expect(contrast(t[foreground], t[background])).toBeGreaterThanOrEqual(4.5);
+      for (const foreground of ["color.focus", "color.border.control"] as const)
+        expect(contrast(t[foreground]!, t[background])).toBeGreaterThanOrEqual(3);
+    }
+    for (const action of ["color.action.primary", "color.action.primaryHover"] as const)
+      expect(contrast(t["color.action.onPrimary"], t[action])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["color.selection.foreground"], t["color.selection.background"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["color.status.onActive"], t["color.status.active"])).toBeGreaterThanOrEqual(4.5);
+  }
+});
 test("Apple core text, action, selection, and active-status pairs meet contrast in four variants", () => {
   const { brand } = loadTheme({ requested: "apple" });
   for (const appearance of ["light", "dark"] as const) for (const increased of [false, true]) {

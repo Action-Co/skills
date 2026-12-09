@@ -14,6 +14,15 @@ test("demo switcher defaults off and exposes only the configured brand", () => {
   expect(themes.get()).toBe(apple);
   expect(themes.bundle("apple")).toBeNull();
 });
+test("Aetna surface recipe and font assets switch independently from the other packages", () => {
+  const themes = createDemoThemes({ config: "DEMO_THEME_SWITCHER=1\nDEMO_THEMES=action,apple,aetna", defaultBrand: apple });
+  const aetna = themes.bundle("aetna")!;
+  expect(aetna.attributes.surfaceTreatment).toBe("floating");
+  expect(aetna.fontStylesheets).toEqual(["/theme-assets/aetna/fonts.css"]);
+  expect(themes.bundle("apple")!.attributes.surfaceTreatment).toBe("flat");
+  expect(themes.bundle("apple")!.fontStylesheets).toEqual([]);
+  expect(themes.bundle("action")!.attributes.surfaceTreatment).toBe("flat");
+});
 test("demo allows only validated packages and compiles distinct complete bundles", () => {
   const themes = createDemoThemes({ config: "DEMO_THEME_SWITCHER=1\nDEMO_THEMES=action,apple", defaultBrand: apple });
   expect(themes.choices.map(c => c.id).sort()).toEqual(["action", "apple"]);
