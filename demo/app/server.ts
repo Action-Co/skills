@@ -8,6 +8,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSyn
 import { join } from "node:path";
 import { headerNames, parseCsv } from "../tools/csv.ts";
 import { createReportDownloader } from "./report-downloads.ts";
+import { createReportStyler } from "./report-theme.ts";
+import { loadTheme, renderThemedPage, themeSelection } from "./theme.ts";
+import { createDemoThemes } from "./demo-themes.ts";
 import { createTableauSessionLoader, type TableauSession } from "./tableau-sessions.ts";
 import { createOwidSource, OWID_ID, owidPrompt, owidProvenance, type PreparedOwid } from "./owid.ts";
 import { createWorldBankSource, WORLD_BANK_ID, worldBankPrompt, worldBankProvenance, type PreparedWorldBank } from "./world-bank.ts";
@@ -15,6 +18,19 @@ import { exportPdf, pdfExportUnavailableReason } from "../../plugins/tableau-ana
 import { findChrome } from "../../plugins/tableau-analytics/skills/view-tableau-dashboard/src/session.ts";
 
 const APP_DIR = import.meta.dir;
+const themeConfig = readFileSync(join(APP_DIR, "..", "tabby-demo.conf"), "utf8");
+const theme = loadTheme({ requested: themeSelection(themeConfig, process.env.TABBY_THEME) });
+const demoThemes = createDemoThemes({ config: themeConfig, defaultBrand: theme.brand,
+  labels: { action: "Action", apple: "Apple" } });
+const pageTemplate = readFileSync(join(APP_DIR, "index.html"), "utf8")
+  .replace("<!-- TABBY_DEMO_THEME_SWITCHER -->", demoThemes.markup)
+  .replace("<!-- TABBY_DEMO_THEME_SCRIPT -->", demoThemes.enabled ? '<script src="/demo-theme-switcher.js"></script>' : "");
+const themedPages = new Map(demoThemes.choices.map(({ id }) => {
+  const brand = demoThemes.get(id)!;
+  const render = (appearance?: "light" | "dark") => renderThemedPage(pageTemplate, brand, appearance)
+    .replaceAll('/theme-assets/', `/theme-assets/${id}/`);
+  return [id, { system: render(), light: render("light"), dark: render("dark") }];
+}));
 const REPO_DIR = join(APP_DIR, "..", "..");
 const VIEW_DIR = join(REPO_DIR, "plugins/tableau-analytics/skills/view-tableau-dashboard");
 const TABLEAU_VIZ = join(VIEW_DIR, "tableau-viz.sh");
@@ -1228,7 +1244,10 @@ async function sendMessage(chat: Chat, req: Request): Promise<Response> {
 const REPORT_TITLE = "Superstore daily executive summary";
 const pdfUnavailableReason = () => pdfExportUnavailableReason()
   ?? (findChrome() ? null : "Install Google Chrome to download PDF.");
-const downloadReport = createReportDownloader({ artifactsDir: ARTIFACTS_DIR, exportPdf, pdfUnavailableReason });
+const reportDownloaders = new Map(demoThemes.choices.map(({ id }) => [id, createReportDownloader({
+  artifactsDir: ARTIFACTS_DIR, exportPdf, pdfUnavailableReason,
+  transformHtml: createReportStyler(demoThemes.get(id)!),
+})]));
 
 // Stop answering agents when the demo ends.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
@@ -1247,9 +1266,37 @@ Bun.serve({
     const { pathname } = url;
 
     if (pathname === "/") {
-      return new Response(Bun.file(join(APP_DIR, "index.html")), {
+      const appearance = url.searchParams.get("appearance");
+      const pages = themedPages.get(demoThemes.get(url.searchParams.get("theme"))?.id ?? theme.brand.id)!;
+      const page = appearance === "light" || appearance === "dark" ? pages[appearance] : pages.system;
+      return new Response(page, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
+    }
+    if (pathname === "/api/demo-theme") {
+      if (req.method !== "GET") return json({ error: "Use GET to select a demo theme." }, 405);
+      const appearance = url.searchParams.get("appearance");
+      const bundle = demoThemes.bundle(url.searchParams.get("id") ?? "", appearance === "light" || appearance === "dark" ? appearance : undefined);
+      return bundle ? new Response(JSON.stringify(bundle), { headers: { "content-type": "application/json", "cache-control": "no-store" } })
+        : json({ error: "Demo theme is unavailable." }, 404);
+    }
+    if (pathname === "/demo-theme-switcher.js") {
+      return demoThemes.enabled ? new Response(Bun.file(join(APP_DIR, "demo-theme-switcher.js")),
+        { headers: { "content-type": "text/javascript; charset=utf-8" } }) : new Response("", { status: 404 });
+    }
+    if (pathname === "/app.css") {
+      return new Response(Bun.file(join(APP_DIR, "app.css")), {
+        headers: { "content-type": "text/css; charset=utf-8" },
+      });
+    }
+    // Only flat asset names from the selected package can be served here.
+    // No arbitrary filesystem or directory paths are accepted.
+    const themeAsset = pathname.match(/^\/theme-assets\/(?:(?<brand>[a-z][a-z0-9-]{0,63})\/)?(?<file>[a-zA-Z0-9_-]+\.(?:css|svg|png|webp|woff2))$/);
+    if (themeAsset) {
+      const brand = demoThemes.get(themeAsset.groups?.brand);
+      if (!brand) return new Response("", { status: 404 });
+      const asset = Bun.file(join(APP_DIR, "themes", brand.id, "assets", themeAsset.groups!.file));
+      return await asset.exists() ? new Response(asset) : new Response("", { status: 404 });
     }
     if (pathname === "/logo.svg") {
       const logo = Bun.file(join(APP_DIR, "logo.svg"));
@@ -1262,6 +1309,8 @@ Bun.serve({
       await firstPick;
       return json({
         app: "tabby",
+        theme: theme.brand.id,
+        demoThemes: { enabled: demoThemes.enabled, choices: demoThemes.enabled ? demoThemes.choices : [] },
         agent: agent?.name ?? "",
         chat: Boolean(agent),
         pdf: !pdfUnavailableReason(),
@@ -1300,8 +1349,18 @@ Bun.serve({
     if (pathname === "/api/summary") {
       return req.method === "POST" ? startSummary() : summaryStatus();
     }
+    if (pathname === "/api/report/view") {
+      if (req.method !== "GET") return json({ error: "Use GET to open a report." }, 405);
+      const brand = demoThemes.get(url.searchParams.get("theme"));
+      if (!brand) return json({ error: "Theme is unavailable." }, 404);
+      const downloadReport = reportDownloaders.get(brand.id)!;
+      return downloadReport(url.searchParams.get("name") ?? "", "view");
+    }
     if (pathname === "/api/report/download") {
       if (req.method !== "GET") return json({ error: "Use GET to download a report." }, 405);
+      const brand = demoThemes.get(url.searchParams.get("theme"));
+      if (!brand) return json({ error: "Theme is unavailable." }, 404);
+      const downloadReport = reportDownloaders.get(brand.id)!;
       const name = url.searchParams.get("name");
       const htmlName = name ?? summary?.reportUrl?.split("/").pop() ?? "";
       if (!htmlName) return json({ error: "The report isn't ready yet." }, 404);

@@ -16,7 +16,7 @@ function render(text: string, unavailable = "") {
 test("chat HTML reports render opening, HTML download and PDF download controls together", () => {
   const html = render("[Open report](http://127.0.0.1:3000/artifacts/region.html)");
   expect(html).toStartWith('<div class="files">');
-  expect(html).toContain('href="http://127.0.0.1:3000/artifacts/region.html"');
+  expect(html).toContain('href="/api/report/view?name=region.html"');
   expect(html).toContain('data-format="html" data-report="region.html"');
   expect(html).toContain('data-format="pdf" data-report="region.html"');
   expect(html).not.toContain("disabled");
@@ -62,6 +62,45 @@ test("HTML button downloads the named chat report as a file and restores its sta
 
 test("Tabby's shipped page script parses", () => {
   expect(() => new Function(script)).not.toThrow();
+});
+
+test("navigation status remains accessible after removing sidebar dots", () => {
+  const code = script.slice(script.indexOf("function setStatus("), script.indexOf("// --- Top bar"));
+  const label = { textContent: "" };
+  const button = { dataset: {} as Record<string, string>, title: "", querySelector: (selector: string) => selector === ".nav-status" ? label : { textContent: "Customers" } };
+  const state = { items: {} as Record<string, { status: string }>, current: "welcome" };
+  const status = runInNewContext(`${code}; setStatus;`, {
+    state, document: { querySelector: () => button }, $: () => ({ hidden: true }),
+  }) as (id: string, status: string) => void;
+  status("customers", "loading");
+  expect(label.textContent).toBe(" — Loading");
+  expect(button.title).toBe("Customers — Loading");
+  status("customers", "error");
+  expect(label.textContent).toBe(" — Did not load");
+  expect(state.items.customers.status).toBe("error");
+  status("customers", "live");
+  expect(button.title).toBe("Customers — Ready");
+  expect(script.slice(script.indexOf("function menuItem("), script.indexOf("function setStatus("))).not.toContain('class="dot"');
+});
+
+test("collapsed navigation is removed from keyboard access and the toggle announces its state", () => {
+  const helper = script.slice(script.indexOf("function setSidebarCollapsed("), script.indexOf("const narrowSidebar ="));
+  const classes = new Set<string>();
+  const panel = { inert: false };
+  const attributes: Record<string, string> = {};
+  const toggle = { title: "", setAttribute: (key: string, value: string) => { attributes[key] = value; } };
+  const setCollapsed = runInNewContext(`${helper}; setSidebarCollapsed;`, {
+    document: { body: { classList: { toggle: (name: string, force: boolean) => force ? classes.add(name) : classes.delete(name) } } },
+    $: (id: string) => id === "panel" ? panel : toggle,
+  }) as (collapsed: boolean) => void;
+  setCollapsed(true);
+  expect(panel.inert).toBe(true);
+  expect(classes.has("collapsed")).toBe(true);
+  expect(attributes["aria-expanded"]).toBe("false");
+  setCollapsed(false);
+  expect(panel.inert).toBe(false);
+  expect(classes.has("collapsed")).toBe(false);
+  expect(attributes["aria-expanded"]).toBe("true");
 });
 
 test("returning from OWID revalidates a Tableau dashboard even when its cached label says Live", () => {

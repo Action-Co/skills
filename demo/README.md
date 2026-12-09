@@ -1,5 +1,13 @@
 # Tabby demo launcher
 
+The app shell supports local company theme packages. The demo settings currently
+select Apple for review; Action remains the fallback. Set `THEME=<package-id>` in
+`tabby-demo.conf`, or override it with `TABBY_THEME=<package-id>` before starting
+the server. See [theme packages](app/themes/README.md) for the contract, validation,
+fallback behavior, assets, and steps for adding a company. Embedded dashboards
+retain their own styling. Reports opened or downloaded through Tabby use the
+active company package, with a light palette for print/PDF.
+
 Runs the Superstore demo on Tableau Public, the Our World in Data life expectancy chart,
 and the World Bank GDP per capita demo. These public sources need no provider sign-in
 or `.env` file. Viewing charts does not
@@ -88,7 +96,7 @@ New data requests need network access; an already loaded chart uses local data.
 2. Double-click **Start Tabby Demo.command**. The Tabby demo window opens on the welcome page.
 3. The Superstore Overview dashboard loads and runs in the background while the home page shows its progress. Choose a source in **Choose a demo** and select **Open**. The Tableau row also lets you choose a dashboard or executive summary.
 4. Use the side panel to pick a demo:
-   - **Executive summary** runs all six Superstore dashboards side by side, then shows the report. Once it's ready, **Download → HTML** or **PDF** next to the Report tab saves it with the Action brand. HTML works without Chrome; PDF needs Google Chrome and an unrestricted Tabby host.
+   - **Executive summary** runs all six Superstore dashboards side by side, then shows the report. Once it's ready, **Download → HTML** or **PDF** next to the Report tab saves it with the active company theme. HTML works without Chrome; PDF needs Google Chrome and an unrestricted Tabby host.
    - **Overview, Customers, Shipping, Commission Model, Product, Performance** each open one dashboard and drive it on screen. **Run again** replays it. Above each dashboard is its title, a short description of what it shows, and who uses it.
    - **Welcome** goes back to the intro.
 
@@ -103,7 +111,7 @@ New data requests need network access; an already loaded chart uses local data.
    - On the full page, **Add dashboards** above the question box lists every Superstore dashboard. Pick one or more and Tabby answers from them together; one that isn't open yet loads in the background. Remove one with its ×.
    - The expand button in the chat switches between the side chat and the full page, keeping the same conversation. The dashboards keep running underneath.
    - Past chats are listed under **Ask Tabby** in the side panel. Pick one to open it full page and ask a follow-up.
-   - Ask Tabby for a report ("make a report on profit by region I can share") and it builds an Action-branded report with **Open report**, **HTML**, and **PDF** buttons in the chat. HTML downloads a shareable `.html` file. PDF is created only when clicked; it is disabled if Chrome is unavailable or the host is sandboxed. Tabby drafts reports in `reports/` (ignored by git).
+   - Ask Tabby for a report ("make a report on profit by region I can share") and it builds a report with **Open report**, **HTML**, and **PDF** buttons in the chat. These use the active company theme. HTML downloads a shareable `.html` file. PDF uses the package's light print palette and is created only when clicked; it is disabled if Chrome is unavailable or the host is sandboxed. Tabby drafts reports in `reports/` (ignored by git).
    - To analyze your own data, attach CSV files with the paperclip in the question box, or drag them onto the chat (up to 5 per question, 50 MB each). Each file shows its row and column count once it's uploaded. Ask a question about it, or send it with no question for a quick overview. Tabby can combine a file with the dashboards ("compare this target sheet with actual sales by region"), and the file stays available for follow-ups in that chat.
    - To delete a chat, hover over it in the side panel and choose the trash icon, or use the trash icon at the top of an open chat. Tabby asks before deleting.
    - **Stop** ends an answer early.
