@@ -1,0 +1,103 @@
+/* Shared report layout; all company values are supplied by the theme package. */
+
+
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body {
+    margin: 0; background: var(--surface); color: var(--text);
+    font-family: var(--theme-typography-family-ui); font-weight: var(--theme-typography-weight-body); line-height: 1.6;
+  }
+  a { color: var(--link); }
+  .page-head { padding: 48px 40px 32px; border-bottom: 1px solid var(--border); }
+  .page-head .inner, main, .page-foot .inner { max-width: 1040px; margin: 0 auto; }
+  .page-head .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .eyebrow { margin: 0 0 8px; font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: var(--theme-typography-labelTransform); color: var(--subhead); }
+  h1 { margin: 0; font-size: var(--theme-typography-size-welcomeHeading); font-weight: var(--theme-typography-weight-bold); line-height: 1.15; color: var(--headline); }
+  .page-head .sub { margin: 10px 0 0; font-size: 1.125rem; font-weight: 500; color: var(--subhead); }
+  .page-head .meta { margin: 12px 0 0; font-size: .875rem; color: var(--text-muted); }
+  .logo { flex: none; }
+  .logo svg { display: block; height: 40px; width: auto; }
+  .logo .on-light { display: none; }
+  main { padding: 32px 40px 64px; }
+  section, .card {
+    background: var(--surface-raised); border: 1px solid var(--border); border-top: 3px solid var(--rule);
+    padding: 24px 28px; margin: 0 0 24px; border-radius: var(--theme-radius-panel);
+  }
+  h2 { margin: 0 0 4px; font-size: var(--theme-typography-size-chartHeading); font-weight: var(--theme-typography-weight-bold); line-height: 1.25; color: var(--headline); }
+  main > h2 { margin-top: 32px; }
+  h3 { margin: 20px 0 6px; font-size: 1.125rem; font-weight: 600; color: var(--subhead); }
+  .subtitle { margin: 0 0 16px; font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: var(--theme-typography-labelTransform); color: var(--text-muted); }
+  p { margin: 10px 0; }
+  p.lead { font-weight: 400; font-size: 1.0625rem; }
+  strong, b { font-weight: 600; }
+  ul, ol { margin: 10px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  .note { margin: 12px 0 0; font-size: .875rem; color: var(--text-muted); }
+  .error { display: flex; align-items: baseline; gap: 10px; margin: 10px 0; font-weight: 400; }
+  .error::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); transform: translateY(-1px); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+  .kpi { background: var(--surface-alt); border: 1px solid var(--border); padding: 12px 16px; }
+  .kpi .k { font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: var(--theme-typography-labelTransform); color: var(--text-muted); }
+  .kpi .v { margin-top: 2px; font-size: 1.375rem; font-weight: var(--theme-typography-weight-bold); color: var(--headline); font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; margin: 12px 0 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+  th { background: var(--table-head); color: var(--table-head-text); font-weight: 600; text-align: left; padding: 9px 12px; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  td:first-child { font-weight: 500; }
+  tbody tr:nth-child(even) td { background: var(--surface-alt); }
+  th[align="right"], td[align="right"] { text-align: right; }
+  th[align="center"], td[align="center"] { text-align: center; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; background: var(--surface-sunk); padding: 1px 5px; }
+  blockquote { margin: 16px 0; padding: 4px 0 4px 16px; border-left: 3px solid var(--rule); font-weight: 500; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 28px 0; }
+  .page-foot { background: var(--surface-raised); color: var(--text-muted); padding: 20px 40px 24px; font-size: .875rem; }
+
+  /* Print and PDF: the light theme, flat, with page-friendly breaks. */
+  @page { size: Letter; margin: 14mm 12mm; }
+  @media print {
+
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html { font-size: 12px; }
+    .page-head { padding: 0 0 18px; }
+    main { padding: 18px 0 0; }
+    section, .card { padding: 14px 0 6px; border: 0; border-top: 2px solid var(--rule); }
+    .logo .on-dark { display: none; }
+    .logo .on-light { display: block; }
+    h2, h3, .subtitle { break-after: avoid; }
+    tr, .kpi { break-inside: avoid; }
+    .table-wrap { overflow: visible; }
+    .page-foot { background: none; color: var(--text-muted); padding: 18px 0 0; border-top: 1px solid var(--border); }
+  }
+  @media (max-width: 700px) {
+    .page-head { padding: 32px 20px 24px; }
+    main { padding: 24px 20px 48px; }
+    section, .card { padding: 20px; }
+    h1 { font-size: 2rem; }
+  }
+
+  :root { --surface-alt: var(--surface-sunk); --table-head: var(--surface-raised); --table-head-text: var(--text); --rule: var(--link); --danger: var(--theme-color-status-danger); }
+  .page-head { background-image: radial-gradient(ellipse at 70% 0%, var(--theme-color-atmosphere-blue), transparent 65%), radial-gradient(ellipse at 100% 100%, var(--theme-color-atmosphere-violet), transparent 60%); }
+  h1 { letter-spacing: var(--theme-typography-tracking-display); }
+  section, .card { border-top-width: 1px; }
+  .kpi { border-radius: var(--theme-radius-control); }
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--theme-radius-control); }
+  th { border-bottom: 1px solid var(--border); }
+  .page-foot { background: var(--surface-raised); }
+  @media print {
+    .page-head { background-image: none; }
+    section, .card { border-radius: 0; border-top-width: 2px; }
+    .page-foot { background: none; }
+    h1 { font-size: 2.4rem; }
+    a { overflow-wrap: anywhere; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .page-head { background-image: none; } }
+
+  @media screen {
+    html[data-surface-treatment="floating"] .page-head { border-top: 4px solid var(--theme-color-art-primary); }
+    html[data-surface-treatment="floating"] section,
+    html[data-surface-treatment="floating"] .card {
+      border-top: 4px solid var(--theme-color-art-primary);
+      box-shadow: var(--theme-effect-cardShadow, none);
+    }
+  }

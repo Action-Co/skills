@@ -1,393 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" <!-- TABBY_THEME_ATTRIBUTES -->>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tabby demo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  /* Action brand tokens: dark (Blue Raven) only. */
-  :root {
-    --surface: #0A1044; --surface-raised: #222856; --surface-sunk: #060C2E;
-    --border: #3F446C; --text: #F4FBFF; --text-muted: #9496AD;
-    --headline: #FFFFFF; --subhead: #00CDEA; --link: #00CDEA;
-    --primary: #4655E4; --primary-hover: #2A2AC6; --on-primary: #FFFFFF;
-    --ring: #00CDEA; --live: #00CDEA; --art-a: #4655E4; --art-b: #00CDEA;
-    --glow: 0 0 80px rgba(70, 85, 228, .35);
-    --panel-w: 300px; --chat-w: 420px; --bar-h: 64px; --ease: .3s ease-in-out;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    font-family: 'Kanit', system-ui, sans-serif; font-weight: 300;
-    background: var(--surface); color: var(--text);
-    display: flex; overflow: hidden;
-  }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-
-  /* --- Side panel ------------------------------------------------------ */
-  .panel {
-    width: var(--panel-w); flex: none; height: 100%;
-    background: var(--surface-raised); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column;
-    transition: margin-left var(--ease);
-  }
-  body.collapsed .panel { margin-left: calc(-1 * var(--panel-w)); }
-  .brand { height: var(--bar-h); display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--border); }
-  .brand img { height: 28px; width: auto; }
-  .brand .name { font-weight: 700; font-size: 1.3rem; color: var(--headline); }
-  .brand .by { font-size: .875rem; color: var(--text-muted); }
-  nav { flex: 1; overflow-y: auto; padding: 16px 12px; }
-  .group {
-    width: calc(100% - 8px); display: flex; align-items: center; justify-content: space-between;
-    margin: 20px 4px 8px; padding: 4px; background: none; border: 0; border-radius: 6px;
-    font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted);
-  }
-  .group:hover { color: var(--text); }
-  .group svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; transition: transform var(--ease); }
-  .group[aria-expanded="false"] svg { transform: rotate(-90deg); }
-  .group-items[hidden] { display: none; }
-  .item .plus { width: 12px; margin-top: 3px; font-size: 1.1rem; line-height: 1; color: var(--live); text-align: center; }
-  .item.chat-item { grid-template-columns: minmax(0, 1fr); padding-left: 36px; }
-  .item.chat-item .title { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .item.chat-item[data-active="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--live); }
-  /* Past chat row: the chat, plus a delete button that shows on hover/focus. */
-  .chat-row { position: relative; }
-  .chat-row .item.chat-item { padding-right: 44px; }
-  .chat-row .delete { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 32px; height: 32px; opacity: 0; }
-  .chat-row:hover .delete, .chat-row:focus-within .delete { opacity: 1; }
-  .chat-row .delete:hover { background: var(--surface-raised); color: var(--text); }
-  .icon[hidden] { display: none; }
-  @media (hover: none) { .chat-row .delete { opacity: 1; } }
-  .chat-empty-list { padding: 4px 12px 4px 36px; font-size: .875rem; color: var(--text-muted); }
-  .item {
-    width: 100%; display: grid; grid-template-columns: 12px 1fr; gap: 12px; align-items: start;
-    text-align: left; background: none; border: 0; border-radius: 12px;
-    padding: 10px 12px; margin: 2px 0;
-  }
-  .item:hover { background: var(--surface); }
-  .item[aria-current="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--live); }
-  .item .title { display: block; font-weight: 500; }
-  .item .detail { display: block; font-size: .875rem; color: var(--text-muted); line-height: 1.35; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 8px; border: 1.5px solid var(--text-muted); }
-  .dot[data-status="loading"] { border-color: var(--live); animation: pulse 1.2s ease-in-out infinite; }
-  .dot[data-status="live"] { background: var(--live); border-color: var(--live); }
-  .dot[data-status="error"] { border-style: dashed; }
-  @keyframes pulse { 50% { opacity: .3; } }
-  .panel-foot { padding: 16px 20px; border-top: 1px solid var(--border); font-size: .875rem; color: var(--text-muted); line-height: 1.45; }
-  .panel-foot strong { color: var(--text); font-weight: 500; }
-
-  /* --- Main area -------------------------------------------------------- */
-  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bar { height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--border); }
-  .toggle { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: none; display: grid; place-items: center; }
-  .toggle svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; }
-  .spacer { flex: 1; }
-  .replay { border: 1px solid var(--link); color: var(--link); background: none; border-radius: 40px; padding: 6px 20px 7px; font-size: .875rem; font-weight: 500; }
-  .replay[hidden] { display: none; }
-  .now { display: flex; align-items: center; gap: 10px; padding: 6px 16px 7px; border-radius: 40px; background: var(--surface-raised); border: 1px solid var(--border); }
-  .now .label { font-size: .875rem; color: var(--text-muted); }
-  .now .what { font-weight: 500; }
-  .now .state { font-size: .875rem; color: var(--subhead); }
-  /* Floating action button, lower right. */
-  .ask {
-    position: fixed; right: 24px; bottom: 24px; z-index: 20;
-    display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px 2px 20px;
-    border: 0; border-radius: 40px; background: var(--primary); color: var(--on-primary);
-    font-size: 1rem; font-weight: 500; box-shadow: var(--glow), 0 6px 16px rgba(6, 12, 46, .5);
-    transition: background var(--ease), transform var(--ease);
-  }
-  .ask:hover { background: var(--primary-hover); transform: translateY(-2px); }
-  .ask svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linejoin: round; }
-  .ask[hidden], .ask.in-page, body.chat-open .ask { display: none; }
-  .work { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
-  .stage { flex: 1; min-width: 0; position: relative; min-height: 0; }
-
-  /* --- Ask Tabby chat ---------------------------------------------------
-     A drawer beside the stage, or the full-page Ask Tabby view. The full
-     page covers the stage but leaves it rendered so open dashboards keep
-     running underneath. */
-  .chat {
-    width: var(--chat-w); flex: none; margin-right: calc(-1 * var(--chat-w));
-    display: flex; flex-direction: column; min-height: 0;
-    background: var(--surface-raised); border-left: 1px solid var(--border);
-    transition: margin-right var(--ease);
-  }
-  body.chat-open .chat { margin-right: 0; }
-  body.chat-full .chat { position: absolute; inset: 0; width: auto; margin: 0; z-index: 5; border-left: 0; background: var(--surface); transition: none; }
-  body.chat-full #chat-close { display: none; }
-  .chat-log { order: 1; } .chips { order: 2; } .composer { order: 3; }
-  .chat-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--border); }
-  .chat-head .heading { flex: 1; min-width: 0; }
-  .chat-head .kicker { display: block; font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--subhead); }
-  .chat-head .name { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .icon { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--text-muted); }
-  .icon:hover { background: var(--surface); color: var(--text); }
-  .icon svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  body.chat-full .chat .icon:hover { background: var(--surface-raised); }
-  .chat-log { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-  .chat-log > *, .composer > .inner { width: 100%; max-width: 760px; margin-inline: auto; }
-  .msg { line-height: 1.55; overflow-wrap: anywhere; }
-  .msg.user { align-self: flex-end; width: auto; max-width: 85%; margin-inline: auto 0; background: var(--primary); color: var(--on-primary); padding: 10px 16px; border-radius: 18px 18px 4px 18px; white-space: pre-wrap; }
-  body.chat-full .msg.user { max-width: min(85%, 600px); margin-right: max(0px, calc((100% - 760px) / 2)); }
-  .msg.assistant > :first-child { margin-top: 0; }
-  .msg.assistant > :last-child { margin-bottom: 0; }
-  .msg.assistant p, .msg.assistant ul, .msg.assistant ol { margin: 0 0 10px; }
-  .msg.assistant ul, .msg.assistant ol { padding-left: 20px; }
-  .msg.assistant h3 { font-size: 1rem; font-weight: 600; color: var(--headline); margin: 14px 0 6px; }
-  .msg.assistant strong { font-weight: 600; color: var(--headline); }
-  .msg.assistant code { font-size: .875em; background: var(--surface-sunk); padding: 1px 5px; border-radius: 4px; }
-  .msg.assistant .table { overflow-x: auto; margin: 0 0 10px; }
-  .msg.assistant table { border-collapse: collapse; font-size: .875rem; min-width: 60%; }
-  .msg.assistant th, .msg.assistant td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  .msg.assistant th { font-weight: 500; color: var(--text-muted); }
-  .msg.assistant td.num, .msg.assistant th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .msg.error { color: var(--text-muted); font-style: italic; }
-  .msg.assistant > .answer-actions { display: flex; gap: 4px; margin: 6px 0 0 -8px; }
-  .answer-actions button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-radius: 40px; padding: 4px 10px 5px 8px; font-size: .8125rem; color: var(--text-muted); }
-  .answer-actions button:hover { background: var(--surface-raised); color: var(--text); }
-  .answer-actions svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  .working { display: flex; align-items: center; gap: 10px; font-size: .875rem; color: var(--subhead); }
-  .chat-intro { margin-block: auto; text-align: center; color: var(--text-muted); }
-  .chat-intro h2 { font-size: 1.3rem; font-weight: 600; color: var(--headline); margin: 0 0 6px; }
-  .chat-intro p { margin: 0 auto; max-width: 46ch; line-height: 1.5; }
-  .chips { flex: none; display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 0 16px 16px; }
-  .chat:not(.empty) .chips { display: none; }
-  .chip { border: 1px solid var(--border); background: none; border-radius: 40px; padding: 8px 16px 9px; font-size: .875rem; text-align: left; }
-  .chip:hover { border-color: var(--live); color: var(--live); }
-  .composer { flex: none; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
-  body.chat-full .composer { border-top: 0; }
-  /* Dashboard context: chips, plus an Add dashboards menu on the full page. */
-  .context-row { position: relative; display: none; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 760px; margin: 0 auto 8px; font-size: .8125rem; color: var(--text-muted); }
-  .context-row.has-chips, body.chat-full .context-row { display: flex; }
-  .context-row:not(.has-chips) .ctx-label { display: none; }
-  .ctx-chips { display: contents; }
-  .ctx-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 4px 10px; border: 1px solid var(--border); border-radius: 40px; color: var(--text); font-weight: 500; }
-  .ctx-chip svg, .context-note svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--live); stroke-width: 1.75; stroke-linejoin: round; }
-  .ctx-chip button { width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-muted); }
-  .ctx-chip button:hover { background: var(--surface); color: var(--text); }
-  .ctx-chip button svg { stroke: currentColor; }
-  /* The menu anchors to the row, so it stays put as chips are added. */
-  .ctx-add { display: none; }
-  body.chat-full .ctx-add { display: block; }
-  .ctx-add-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 5px 10px; border: 1px dashed var(--border); border-radius: 40px; background: none; color: var(--link); font-size: .8125rem; font-weight: 500; }
-  .ctx-add-btn:hover, .ctx-add-btn[aria-expanded="true"] { border-style: solid; border-color: var(--link); }
-  .ctx-add-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-  .ctx-menu { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30; width: min(380px, 80vw); padding: 8px; background: var(--surface-raised); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(6, 12, 46, .6); }
-  .ctx-menu { max-height: var(--menu-max, 420px); overflow-y: auto; }
-  .ctx-menu.below { bottom: auto; top: calc(100% + 8px); }
-  .ctx-menu[hidden] { display: none; }
-  .ctx-menu-head { margin: 4px 8px 6px; font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--subhead); }
-  .ctx-menu-foot { margin: 6px 8px 4px; font-size: .75rem; color: var(--text-muted); }
-  .ctx-option { width: 100%; display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: start; padding: 8px; border: 0; background: none; text-align: left; }
-  .ctx-option:hover, .ctx-option:focus-visible { background: var(--surface); }
-  .ctx-option .box { width: 16px; height: 16px; margin-top: 3px; border: 1.5px solid var(--text-muted); border-radius: 4px; display: grid; place-items: center; }
-  .ctx-option[aria-checked="true"] .box { background: var(--primary); border-color: var(--primary); }
-  .ctx-option .box svg { width: 12px; height: 12px; fill: none; stroke: var(--on-primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
-  .ctx-option[aria-checked="true"] .box svg { opacity: 1; }
-  .ctx-option .name { display: block; font-weight: 500; color: var(--text); }
-  .ctx-option .detail { display: block; font-size: .8125rem; color: var(--text-muted); }
-  .ctx-option .state { font-size: .75rem; color: var(--text-muted); white-space: nowrap; margin-top: 2px; }
-  .ctx-option .state[data-status="live"] { color: var(--live); }
-  .context-note { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: .8125rem; color: var(--text-muted); }
-  .context-note::before, .context-note::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
-  .composer .inner { display: flex; align-items: flex-end; gap: 8px; background: var(--surface-sunk); border: 1px solid var(--border); border-radius: 22px; padding: 6px 6px 6px 16px; }
-  .composer .inner:focus-within { border-color: var(--ring); }
-  .composer textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: none; color: var(--text); font: inherit; line-height: 1.5; padding: 6px 0; max-height: 160px; }
-  .composer textarea::placeholder { color: var(--text-muted); }
-  .send { flex: none; border: 0; border-radius: 40px; background: var(--primary); color: var(--on-primary); padding: 7px 18px 8px; font-weight: 500; }
-  .send:hover:not(:disabled) { background: var(--primary-hover); }
-  .send:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
-  .send.stop { background: none; border: 1px solid var(--link); color: var(--link); }
-  /* Microphone: dictates into the message box. Hidden where the browser has
-     no speech recognition. */
-  .mic[aria-pressed="true"] { background: var(--live); color: var(--on-primary); animation: pulse 1.6s ease-in-out infinite; }
-  .mic[aria-pressed="true"]:hover { background: var(--live); color: var(--on-primary); }
-  /* CSV files: chips above the input before sending, and above the question
-     once sent. Dropping files anywhere on the chat attaches them too. */
-  .file-tray { display: flex; flex-wrap: wrap; gap: 6px 8px; max-width: 760px; margin: 0 auto 8px; }
-  .file-tray:empty { display: none; }
-  .file-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 4px 6px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-sunk); font-size: .8125rem; }
-  .file-chip > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--live); stroke-width: 1.75; stroke-linejoin: round; }
-  .file-chip .spinner { width: 14px; height: 14px; }
-  .file-chip .label { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-  .file-chip .name { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-chip .detail { color: var(--text-muted); }
-  .file-chip.error { border-style: dashed; }
-  .file-chip.error > svg { stroke: var(--text-muted); }
-  .file-chip button { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-muted); }
-  .file-chip button:hover { background: var(--surface); color: var(--text); }
-  .file-chip button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
-  .msg-files { align-self: flex-end; width: auto; max-width: 85%; margin: 0 0 -10px auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-  body.chat-full .msg-files { margin-right: max(0px, calc((100% - 760px) / 2)); }
-  .msg-files .file-chip { padding-right: 12px; }
-  .chat.dropping .composer .inner { border-color: var(--live); border-style: dashed; box-shadow: var(--glow); }
-
-  /* Full-page landing: greeting, a large centered input, sample questions
-     underneath. */
-  body.chat-full .chat.empty { justify-content: center; padding-bottom: 8vh; }
-  body.chat-full .chat.empty .chat-head { position: absolute; top: 0; right: 0; border: 0; }
-  body.chat-full .chat.empty .chat-head .heading { display: none; }
-  body.chat-full .chat.empty .chat-log { flex: none; overflow: visible; padding: 0 20px 28px; }
-  body.chat-full .chat.empty .chat-intro h2 { font-size: clamp(2rem, 3.4vw, 2.8rem); font-weight: 700; line-height: 1.15; margin-bottom: 12px; }
-  body.chat-full .chat.empty .chat-intro p { font-size: 1.1rem; color: var(--subhead); }
-  body.chat-full .chat.empty .composer { order: 2; padding: 0 20px; }
-  body.chat-full .chat.empty .composer .inner { border-radius: 24px; padding: 14px 14px 14px 22px; box-shadow: var(--glow); }
-  body.chat-full .chat.empty .composer textarea { min-height: 72px; font-size: 1.05rem; }
-  body.chat-full .chat.empty .chips { order: 3; flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 800px; margin: 20px auto 0; }
-  /* Inactive views stay rendered (transparent, inert) so dashboards keep
-     loading in the background; Tableau stalls inside hidden iframes. */
-  .view { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-  .view.active { opacity: 1; pointer-events: auto; z-index: 1; }
-  .view iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--surface-sunk); }
-
-  /* Dashboard view: title area above the live dashboard. */
-  .view.dash { display: flex; flex-direction: column; }
-  .dash-head { flex: none; padding: 20px 24px 16px; border-bottom: 1px solid var(--border); }
-  .dash-head .kicker { margin: 0 0 2px; font-size: .75rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--subhead); }
-  .dash-head h1 { margin: 0 0 6px; font-size: 1.6rem; font-weight: 700; line-height: 1.2; color: var(--headline); }
-  .dash-head .about { margin: 0 0 6px; max-width: 90ch; line-height: 1.5; }
-  .dash-head .meta { margin: 0; font-size: .875rem; color: var(--text-muted); }
-  .dash-frame { flex: 1; min-height: 0; position: relative; }
-  .dash-error { margin: 0; padding: 40px 24px; max-width: 60ch; line-height: 1.6; }
-
-  /* Welcome */
-  .welcome { overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 40px; padding: 60px; }
-  .welcome h1 { font-weight: 700; font-size: clamp(2.4rem, 4vw, 3.4rem); line-height: 1.1; color: var(--headline); margin: 0 0 16px; }
-  .welcome .sub { font-weight: 500; font-size: 1.3rem; line-height: 1.35; color: var(--subhead); margin: 0 0 24px; max-width: 34ch; }
-  .welcome p { line-height: 1.6; max-width: 56ch; }
-  .status { margin: 28px 0; padding: 16px 20px; background: var(--surface-raised); max-width: 52ch; }
-  .status p { margin: 0; }
-  .status-line { display: flex; align-items: center; gap: 10px; }
-  .spinner { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--live); animation: spin .8s linear infinite; }
-  .status[data-state="ready"] .spinner { border-color: var(--live); background: var(--live); animation: none; }
-  .status[data-state="error"] .spinner { border-color: var(--text-muted); animation: none; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .status button { margin-top: 12px; background: var(--primary); color: var(--on-primary); border: 0; border-radius: 40px; padding: 10px 40px 12px; font-weight: 500; }
-  .status button:hover:not(:disabled) { background: var(--primary-hover); }
-  .status button:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
-  .status button[hidden] { display: none; }
-  .how { list-style: none; padding: 0; margin: 0; max-width: 56ch; }
-  .how li { padding: 10px 0; border-top: 1px solid var(--border); line-height: 1.5; }
-  .how li strong { font-weight: 500; }
-  .fine { font-size: .875rem; color: var(--text-muted); margin-top: 24px; }
-  .art { width: 100%; max-width: 520px; justify-self: center; filter: drop-shadow(0 0 40px rgba(70, 85, 228, .35)); }
-
-  /* Executive summary */
-  .summary { display: flex; flex-direction: column; }
-  .tabs { display: flex; gap: 24px; padding: 0 20px; border-bottom: 1px solid var(--border); flex: none; }
-  .tabs button { background: none; border: 0; padding: 14px 0 12px; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; }
-  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--live); }
-  .tabs button.ready { color: var(--live); }
-  .downloads { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--text-muted); }
-  .downloads[hidden] { display: none; }
-  .tabs .downloads .dl { display: flex; align-items: center; gap: 6px; padding: 5px 14px 6px; border: 1px solid var(--link); border-radius: 40px; color: var(--link); font-size: .8125rem; }
-  .tabs .downloads .dl:hover:not(:disabled) { background: var(--surface-raised); }
-  .tabs .downloads .dl:disabled { border-color: var(--border); color: var(--text-muted); cursor: progress; }
-  .dl svg, .msg .file svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  .msg.assistant a { color: var(--link); }
-  .msg .files { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
-  .msg .file { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px 7px; border: 1px solid var(--link); border-radius: 40px; background: transparent; color: var(--link); font-size: .875rem; font-weight: 500; text-decoration: none; }
-  .msg .file:hover:not(:disabled) { background: var(--surface); }
-  .msg .file:disabled { border-color: var(--border); color: var(--text-muted); cursor: not-allowed; }
-  .msg .file.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .msg .file.primary:hover { background: var(--primary-hover); }
-  .tabpanel { flex: 1; min-height: 0; position: relative; }
-  .tabpanel > div { position: absolute; inset: 0; visibility: hidden; }
-  .tabpanel > div.active { visibility: inherit; }
-  .report-wait { height: 100%; display: grid; place-content: center; text-align: center; gap: 6px; color: var(--text-muted); }
-  .report-wait p { margin: 0; }
-  .report-wait .status-line { justify-content: center; color: var(--text); font-weight: 500; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 12px; padding: 12px; }
-  .cell { display: flex; flex-direction: column; min-height: 0; background: var(--surface-raised); }
-  .cell .cap { padding: 8px 12px; font-size: .875rem; font-weight: 500; display: flex; justify-content: space-between; gap: 8px; }
-  .cell .cap span { color: var(--text-muted); font-weight: 300; }
-  /* Per-dashboard progress, right end of the title line. */
-  .cell .cap .mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
-  .mark .spinner { width: 14px; height: 14px; }
-  .mark svg { width: 16px; height: 16px; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-  .mark[data-state="ok"] svg { stroke: var(--live); }
-  .mark[data-state="error"] svg { stroke: var(--text-muted); }
-  .cell .slot { flex: 1; min-height: 0; display: grid; place-items: center; color: var(--text-muted); font-size: .875rem; }
-  .cell iframe { width: 100%; height: 100%; border: 0; }
-
-  .error { color: var(--text); }
-  @media (max-width: 960px) {
-    .welcome { grid-template-columns: 1fr; padding: 40px 20px; }
-    .art { max-width: 320px; }
-    .grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); }
-    .now .label { display: none; }
-    /* Narrow windows: the drawer overlays the stage instead of squeezing it. */
-    .chat { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(var(--chat-w), 100%); }
-  }
-  /* --- Set up Ask Tabby ------------------------------------------------- */
-  .setup-btn { display: block; margin-top: 10px; width: 100%; border: 1px solid var(--link); color: var(--link); background: none; border-radius: 40px; padding: 7px 16px 8px; font-weight: 500; }
-  .setup-btn:hover { background: var(--surface); }
-  .setup-btn[hidden] { display: none; }
-  .setup { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 32px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-raised); color: var(--text); box-shadow: var(--glow); }
-  .setup { position: relative; }
-  .setup-x { position: absolute; top: 12px; right: 12px; }
-  .setup h2 { padding-right: 24px; }
-  .setup::backdrop { background: rgba(6, 12, 46, .75); }
-  .setup h2 { margin: 0 0 8px; font-weight: 700; font-size: 1.6rem; color: var(--headline); }
-  .setup p { margin: 0 0 16px; line-height: 1.55; }
-  .setup .muted { color: var(--text-muted); font-size: .875rem; }
-  .setup a { color: var(--link); }
-  .setup-pane[hidden] { display: none; }
-  .choice { width: 100%; display: block; text-align: left; margin: 0 0 12px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-  .choice:hover:not(:disabled) { border-color: var(--link); }
-  .choice:disabled { cursor: default; border-color: var(--live); box-shadow: inset 3px 0 0 var(--live); }
-  .choice .title { display: block; font-weight: 500; font-size: 1.1rem; color: var(--headline); }
-  .choice .detail { display: block; margin-top: 2px; color: var(--text-muted); line-height: 1.45; }
-  .choice .state { display: block; margin-top: 6px; font-size: .875rem; color: var(--subhead); }
-  .steps { list-style: none; padding: 0; margin: 8px 0 20px; }
-  .steps li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); line-height: 1.5; color: var(--text-muted); }
-  .steps li strong { display: block; font-weight: 500; color: inherit; }
-  #setup-install-live, #setup-signin-live { display: block; overflow-wrap: anywhere; }
-  .linkish { padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline; font: inherit; }
-  .signin-actions { margin: 0 0 16px; }
-  .signin-actions[hidden], #setup-other-offer[hidden] { display: none; }
-  .open-signin { display: inline-block; margin: 0 0 10px; padding: 9px 28px 10px; border-radius: 40px; background: var(--primary); color: var(--on-primary) !important; font-weight: 500; text-decoration: none; }
-  .open-signin:hover { background: var(--primary-hover); }
-  .code-box { margin: 0 0 16px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-  .code-box p { margin: 0 0 8px; }
-  .code-box p:last-child { margin: 0; }
-  .signin-code { font: 600 1.3rem/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; color: var(--headline); margin: 0 6px; }
-  .code-box[hidden], #setup-code-offer[hidden] { display: none; }
-  #setup-error { padding: 12px 16px; border-left: 3px solid var(--subhead); background: var(--surface); }
-  #setup-error .code { display: block; margin-top: 6px; font-size: .875rem; color: var(--text-muted); }
-  #setup-details { width: 100%; height: 160px; margin: 0 0 16px; padding: 10px; resize: vertical; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunk); color: var(--text); font: .8rem/1.4 ui-monospace, Menlo, monospace; }
-  #setup-details[hidden] { display: none; }
-  .steps li[data-state="active"], .steps li[data-state="done"] { color: var(--text); }
-  .steps .mark { width: 18px; height: 18px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--border); }
-  .steps li[data-state="active"] .mark { border-top-color: var(--live); animation: spin .8s linear infinite; }
-  .steps li[data-state="done"] .mark { border-color: var(--live); background: var(--live); }
-  .steps li[data-state="failed"] { color: var(--text); }
-  .steps li[data-state="failed"] .mark { border-color: var(--subhead); border-style: dashed; }
-  .setup-actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
-  .setup-actions button { border-radius: 40px; padding: 9px 28px 10px; font-weight: 500; border: 1px solid var(--link); background: none; color: var(--link); }
-  .setup-actions button.primary { border: 0; background: var(--primary); color: var(--on-primary); }
-  .setup-actions button.primary:hover { background: var(--primary-hover); }
-  .setup-actions button[hidden] { display: none; }
-  @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; animation: none !important; }
-  }
-</style>
+<!-- TABBY_THEME_HEAD -->
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
   <aside class="panel" id="panel" aria-label="Demo menu">
     <div class="brand">
-      <!-- ACTION LOGO: add the official action_icon-white.svg as demo/app/logo.svg. Never redraw it. -->
-      <img src="/logo.svg" alt="Action" onerror="this.remove()">
-      <div><div class="name">Tabby</div><div class="by">by The Action Co.</div></div>
+      <!-- TABBY_THEME_LOGO -->
+      <div><div class="name">Tabby</div><div class="by"><!-- TABBY_THEME_ATTRIBUTION --></div></div>
+      <button class="icon demo-settings-open" id="demo-settings-open" aria-label="Settings" aria-haspopup="dialog" aria-controls="demo-settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.6 2.2-1.5.9-2.2-.6-2.5 4.3 1.6 1.6v1.8l-1.6 1.6 2.5 4.3 2.2-.6 1.5.9.6 2.2h5l.6-2.2 1.5-.9 2.2.6 2.5-4.3-1.6-1.6v-1.8l1.6-1.6-2.5-4.3-2.2.6-1.5-.9L14.5 3Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
-    <nav id="menu"></nav>
+    <nav class="home-nav" id="home-menu" aria-label="Home"></nav>
+    <label class="source-picker" for="data-source">
+      <span>Data source</span>
+      <span class="select-control">
+      <select id="data-source">
+        <option value="tableau">Tableau Public</option>
+        <option value="owid">Our World in Data</option>
+        <option value="world-bank">World Bank</option>
+      </select>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </span>
+    </label>
+    <nav id="menu" aria-label="Demo navigation"></nav>
     <div class="panel-foot">
       <div id="agent-note"></div>
-      <button class="setup-btn" id="setup-open" hidden>Set up Ask Tabby</button>
     </div>
   </aside>
 
@@ -408,22 +49,111 @@
     <div class="work">
     <main class="stage" id="stage">
       <section class="view welcome active" id="view-welcome">
-        <div>
-          <h1>Welcome to Tabby</h1>
-          <p class="sub">Ask your Tableau dashboards a question and watch them answer.</p>
-          <p>Tabby is an AI agent that works inside the dashboards your team already trusts. It reads them, filters them and pulls the numbers the same way a person would, and every step happens on screen.</p>
-          <div class="status" id="welcome-box" data-state="loading">
-            <p class="status-line"><span class="spinner" aria-hidden="true"></span><span id="welcome-status" role="status">Superstore Overview is loading in the background…</span></p>
-            <button id="welcome-go" disabled>View Superstore Overview</button>
-          </div>
+        <div class="welcome-intro">
+          <h1>Explore with Tabby</h1>
+          <p class="sub">Explore hospital operations and ask questions beside your data.</p>
+          <p class="welcome-alternatives">More demos are available in the sidebar.</p>
+        </div>
+        <section class="welcome-demos featured-demo" id="welcome-healthcare" aria-labelledby="welcome-healthcare-title" hidden>
+          <p class="kicker">Healthcare · Tableau Public</p>
+          <h2 id="welcome-healthcare-title">Hospital operations</h2>
+          <p>Explore ER visits, wait times, and referrals using synthetic data.</p>
+          <button id="welcome-healthcare-run" aria-label="Explore hospital operations dashboard" disabled>Explore dashboard <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        </section>
+        <section class="welcome-questions" id="welcome-healthcare-questions" aria-labelledby="welcome-questions-title" hidden>
+          <h2 id="welcome-questions-title">Questions to explore</h2>
+          <p id="welcome-question-help">Choose a question to open the dashboard and prepare a draft in Ask Tabby. Send it when you’re ready.</p>
+          <ul>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-performance" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8V5"/></svg>
+              <span class="question-card-title">Compare periods</span>
+              <span class="question-card-text" id="healthcare-question-performance">How did visits, admission rate, wait time, and satisfaction change from the prior period?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-referrals" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-4h14v4"/></svg>
+              <span class="question-card-title">Explore referrals</span>
+              <span class="question-card-text" id="healthcare-question-referrals">Which departments received the most referrals in the selected period?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+            <li><button type="button" class="question-card" data-healthcare-question aria-labelledby="healthcare-question-briefing" aria-describedby="welcome-question-help">
+              <svg class="question-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6ZM14 3v5h4M9 12h6m-6 4h6"/></svg>
+              <span class="question-card-title">Prepare a briefing</span>
+              <span class="question-card-text" id="healthcare-question-briefing">What are the main findings for an operations briefing?</span>
+              <span class="question-card-action">Try this question <span aria-hidden="true">→</span></span>
+            </button></li>
+          </ul>
+        </section>
+        <details class="welcome-help" open>
+          <summary>How it works</summary>
           <ul class="how">
-            <li><strong>Pick a demo</strong> from the menu on the left. Each one opens a Superstore dashboard and drives it live.</li>
-            <li><strong>Executive summary</strong> runs all six dashboards at once and ends on a one-page report.</li>
+            <li><strong>Switch sources</strong> anytime in the sidebar. Tabby uses one active source at a time.</li>
             <li id="how-agent"><strong>Ask follow-up questions</strong> when an AI agent is running alongside the demo.</li>
           </ul>
-          <p class="fine">Data: the Superstore sample on Tableau Public. No sign-in needed.</p>
-        </div>
-        <svg class="art" id="art" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
+          <p class="fine">Public demo data needs no provider sign-in. Ask Tabby uses your configured AI assistant.</p>
+        </details>
+      </section>
+
+      <section class="view dash owid-view" id="view-owid-life-expectancy" aria-labelledby="owid-title" tabindex="0" inert>
+        <header class="dash-head">
+          <p class="kicker">Our World in Data</p><h1 id="owid-title">Life expectancy</h1>
+          <p class="about">Compare countries over time. Apply an analysis scope for Tabby's answers.</p>
+          <form class="scope-form" id="owid-form">
+            <div class="country-field" id="owid-country-picker">
+              <span class="country-label" id="owid-country-label">Countries</span>
+              <div class="country-search-box">
+                <button class="country-toggle" id="owid-country-toggle" type="button" aria-labelledby="owid-country-label owid-country-summary" aria-haspopup="dialog" aria-controls="owid-country-dropdown" aria-expanded="false" disabled><span class="country-summary" id="owid-country-summary">Select countries…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="country-dropdown" id="owid-country-dropdown" role="dialog" aria-labelledby="owid-country-label" hidden>
+                  <div class="country-chips" id="owid-country-chips" role="group" aria-label="Selected countries"></div>
+                  <span class="country-count" id="owid-country-count" aria-live="polite">0 of 10 selected</span>
+                  <input class="country-search" id="owid-country-search" type="text" role="combobox" aria-label="Search countries" autocomplete="off" placeholder="Search countries or codes…" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="owid-country-options" aria-describedby="owid-country-count owid-country-help" disabled>
+                  <div class="country-options" id="owid-country-options" role="listbox" aria-label="Available countries"></div>
+                  <p class="country-status" id="owid-country-status" role="status"></p>
+                </div>
+              </div>
+              <span class="visually-hidden" id="owid-country-help">Type a country name or code. Use the arrow keys to browse, Enter to add, and Escape to close. Remove a selected country with its chip's remove button.</span>
+            </div>
+            <label>From year<input id="owid-from" type="number" step="1" value="2000" required disabled></label>
+            <label>To year<input id="owid-to" type="number" step="1" value="2020" required disabled></label>
+            <div class="scope-actions"><button class="primary" id="owid-apply" type="submit" disabled>Apply scope</button><button id="owid-reset" type="button" disabled>Reset chart to scope</button><button id="owid-refresh" type="button">Refresh data</button></div>
+          </form>
+          <p class="scope-note" id="owid-scope-label" role="status">Select Life expectancy in the sidebar to load its data.</p>
+          <p class="scope-note">Chart controls do not change this scope. Questions reset the chart to the applied comparison.</p>
+          <p class="scope-note" id="owid-provenance"></p>
+          <p id="owid-error" role="alert"></p>
+        </header>
+        <div class="dash-frame"><div class="viz-surface"><iframe id="owid-chart" title="Our World in Data — Life expectancy" loading="lazy" allow="web-share; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>
+      </section>
+
+      <section class="view dash owid-view wb-view" id="view-world-bank-gdp" aria-labelledby="wb-title" tabindex="0" inert>
+        <header class="dash-head">
+          <p class="kicker">World Bank</p><h1 id="wb-title">GDP per capita</h1>
+          <p class="about">Compare inflation-adjusted GDP per person. Apply a scope for the chart and Tabby's answers.</p>
+          <form class="scope-form" id="wb-form">
+            <div class="country-field" id="wb-country-picker">
+              <span class="country-label" id="wb-country-label">Countries</span>
+              <div class="country-search-box">
+                <button class="country-toggle" id="wb-country-toggle" type="button" aria-labelledby="wb-country-label wb-country-summary" aria-haspopup="dialog" aria-controls="wb-country-dropdown" aria-expanded="false" disabled><span class="country-summary" id="wb-country-summary">Select countries…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="country-dropdown" id="wb-country-dropdown" role="dialog" aria-labelledby="wb-country-label" hidden>
+                  <div class="country-chips" id="wb-country-chips" role="group" aria-label="Selected countries"></div>
+                  <span class="country-count" id="wb-country-count" aria-live="polite">0 of 10 selected</span>
+                  <input class="country-search" id="wb-country-search" type="text" role="combobox" aria-label="Search countries" autocomplete="off" placeholder="Search countries or codes…" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="wb-country-options" aria-describedby="wb-country-count wb-country-help" disabled>
+                  <div class="country-options" id="wb-country-options" role="listbox" aria-label="Available countries"></div>
+                  <p class="country-status" id="wb-country-status" role="status"></p>
+                </div>
+              </div>
+              <span class="visually-hidden" id="wb-country-help">Type a country name or code. Use the arrow keys to browse, Enter to add, and Escape to close. Remove a selected country with its chip's remove button.</span>
+            </div>
+            <label>From year<input id="wb-from" type="number" step="1" value="2000" required disabled></label>
+            <label>To year<input id="wb-to" type="number" step="1" value="2020" required disabled></label>
+            <div class="scope-actions"><button class="primary" id="wb-apply" type="submit" disabled>Apply scope</button><button id="wb-reset" type="button" disabled>Reset chart to scope</button><button id="wb-refresh" type="button">Refresh data</button></div>
+          </form>
+          <p class="scope-note" id="wb-scope-label" role="status">Select GDP per capita in the sidebar to load its data.</p>
+          <p class="scope-note">The chart and answers use the same dated extract. Exploring a year does not change the applied scope.</p>
+          <p class="scope-note" id="wb-provenance"></p>
+          <p id="wb-error" role="alert"></p>
+        </header>
+        <div class="dash-frame"><div class="viz-surface"><div id="wb-chart" class="wb-chart" aria-label="World Bank GDP per capita chart"><p>Choose World Bank to load the comparison.</p></div></div></div>
       </section>
 
       <section class="view summary" id="view-summary">
@@ -464,7 +194,7 @@
       <form class="composer" id="composer">
         <!-- Dashboards this chat is about. On the full page, Add dashboards picks more. -->
         <div class="context-row" id="chat-context">
-          <span class="ctx-label">Looking at</span>
+          <span class="ctx-label">Using</span>
           <div class="ctx-chips" id="ctx-chips"></div>
           <div class="ctx-add">
             <button type="button" class="ctx-add-btn" id="ctx-add" aria-haspopup="true" aria-expanded="false" aria-controls="ctx-menu">
@@ -546,11 +276,25 @@
   </div>
 </dialog>
 
+<script src="/world-bank-chart.js"></script>
+<dialog class="setup demo-settings" id="demo-settings" aria-labelledby="demo-settings-title"><div class="demo-settings-heading"><h2 id="demo-settings-title">Settings</h2><button class="icon" id="demo-settings-close" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><p class="muted">Customize your demo workspace.</p><!-- TABBY_DEMO_THEME_SWITCHER -->
+  <section class="settings-assistant" aria-labelledby="settings-assistant-title">
+    <h3 id="settings-assistant-title">AI assistant</h3>
+    <p class="muted" id="settings-agent-note">Choose the assistant Tabby uses to answer questions.</p>
+    <button class="setup-btn" id="setup-open" hidden>Set up Ask Tabby</button>
+  </section>
+</dialog>
+<!-- TABBY_DEMO_THEME_SCRIPT -->
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { demos: [], current: 'welcome', lastView: 'welcome', items: {}, summary: null, polling: null };
+const state = { demos: [], current: 'welcome', lastView: 'welcome', source: 'tableau', items: {}, summary: null, polling: null, agent: '', owid: null, owidAnalysis: null, owidBusy: false, owidDirty: false, wb: null, wbAnalysis: null, wbBusy: false, wbDirty: false };
 const SUMMARY = 'summary';
 const ASK = 'ask'; // the full-page Ask Tabby view
+const OWID = 'owid-life-expectancy';
+const WB = 'world-bank-gdp';
+const HEALTHCARE = 'healthcare-er';
+const countryPicker = { selected: [], open: false, active: -1 };
+const wbCountryPicker = { selected: [], open: false, active: -1 };
 
 // Labels in scripts.json read "Name — detail".
 function split(label) {
@@ -562,8 +306,10 @@ function nameOf(id) {
   if (id === 'welcome') return 'Welcome';
   if (id === SUMMARY) return 'Executive summary';
   if (id === ASK) return 'Ask Tabby';
+  if (id === OWID) return 'OWID · Life expectancy';
+  if (id === WB) return 'World Bank · GDP per capita';
   const d = state.demos.find((x) => x.id === id);
-  return d ? 'Superstore ' + split(d.label).name : id;
+  return d ? (d.contextName || 'Superstore ' + split(d.label).name) : id;
 }
 
 async function api(path, method = 'GET') {
@@ -578,7 +324,7 @@ function menuItem(id, title, detail) {
   const b = document.createElement('button');
   b.className = 'item';
   b.dataset.id = id;
-  b.innerHTML = '<span class="dot" data-status="idle"></span><span><span class="title"></span><span class="detail"></span></span>';
+  b.innerHTML = '<span><span class="title"></span><span class="detail"></span></span><span class="nav-status visually-hidden"></span>';
   b.querySelector('.title').textContent = title;
   b.querySelector('.detail').textContent = detail;
   b.addEventListener('click', () => select(id));
@@ -592,6 +338,7 @@ const collapsedGroups = (() => {
 function menuGroup(id, label) {
   const head = document.createElement('button');
   head.className = 'group';
+  head.id = 'group-head-' + id;
   head.innerHTML = '<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   head.firstChild.textContent = label;
   const items = document.createElement('div');
@@ -613,21 +360,41 @@ function menuGroup(id, label) {
   return items;
 }
 function renderMenu(withChat) {
-  $('menu').append(menuItem('welcome', 'Welcome', 'What Tabby is and how this demo works'));
-  const demos = menuGroup('superstore', 'Superstore demos');
+  $('home-menu').append(menuItem('welcome', 'Welcome', 'What Tabby is and how this demo works'));
+  const demos = sourceMenu('superstore', 'Tableau Public dashboards');
   demos.append(menuItem(SUMMARY, 'Executive summary', 'All six dashboards at once, then a one-page report'));
   for (const d of state.demos) {
     const { name, detail } = split(d.label);
     demos.append(menuItem(d.id, name, detail));
   }
+  sourceMenu('owid', 'Our World in Data charts').append(menuItem(OWID, 'Life expectancy', 'Country comparisons with an explicit analysis scope'));
+  sourceMenu('world-bank', 'World Bank charts').append(menuItem(WB, 'GDP per capita', 'Inflation-adjusted output per person'));
   if (withChat) renderChatMenu();
+}
+function sourceMenu(id, label) {
+  const items = document.createElement('div');
+  items.className = 'group-items';
+  items.id = 'group-' + id;
+  items.setAttribute('role', 'group');
+  items.setAttribute('aria-label', label);
+  $('menu').append(items);
+  return items;
+}
+function syncSourceNavigation() {
+  document.body.dataset.source = state.source;
+  $('data-source').value = state.source;
+  for (const [group, provider] of [['superstore', 'tableau'], ['owid', 'owid'], ['world-bank', 'world-bank']]) {
+    // Source groups have no collapse heading; old saved collapse choices must
+    // not hide their contents. Ask Tabby's collapsible history stays separate.
+    if ($('group-' + group)) $('group-' + group).hidden = state.source !== provider;
+  }
 }
 function renderChatMenu() {
   if ($('chat-list')) return;
   const ask = menuGroup('ask', 'Ask Tabby');
   const b = document.createElement('button');
   b.className = 'item chat-new';
-  b.innerHTML = '<span class="plus" aria-hidden="true">+</span><span><span class="title">New chat</span><span class="detail">Ask about the dashboards on screen</span></span>';
+  b.innerHTML = '<span class="plus" aria-hidden="true">+</span><span><span class="title">New chat</span><span class="detail">Ask about the active source</span></span>';
   b.addEventListener('click', () => openChat(null, { page: true }));
   const list = document.createElement('div');
   list.id = 'chat-list';
@@ -636,9 +403,13 @@ function renderChatMenu() {
 function setStatus(id, status) {
   const item = state.items[id] || (state.items[id] = {});
   item.status = status;
-  const dot = document.querySelector(`.item[data-id="${id}"] .dot`);
-  if (dot) dot.dataset.status = status;
-  if (id === 'overview') renderWelcome(status);
+  const button = document.querySelector(`.item[data-id="${id}"]`);
+  if (button) {
+    button.dataset.status = status;
+    const label = { loading: 'Loading', live: 'Ready', error: 'Did not load' }[status] || '';
+    button.querySelector('.nav-status').textContent = label ? ' — ' + label : '';
+    button.title = [button.querySelector('.title').textContent, label].filter(Boolean).join(' — ');
+  }
   if (!$('ctx-menu').hidden) renderContextMenu();
   if (id === state.current) renderNow();
 }
@@ -652,7 +423,7 @@ function renderNow() {
     text = state.summary.running ? 'Building report…' : !state.summary.reportUrl ? 'No report' : state.summary.ok ? 'Report ready' : 'Finished with errors';
   } else if (id !== 'welcome') {
     const s = (state.items[id] || {}).status;
-    text = s === 'loading' ? 'Loading…' : s === 'live' ? 'Live' : s === 'error' ? 'Didn’t load' : '';
+    text = s === 'loading' ? 'Loading…' : s === 'live' ? (id === OWID || id === WB) ? 'Data ready' : 'Live' : s === 'error' ? 'Didn’t load' : '';
   }
   $('now-state').textContent = text;
   const canReplay = id !== 'welcome' && (id === SUMMARY ? state.summary && !state.summary.running : (state.items[id] || {}).status === 'live' || (state.items[id] || {}).status === 'error');
@@ -674,12 +445,21 @@ function viewFor(id) {
 function show(id) {
   state.current = id;
   if (id !== ASK) state.lastView = id;
+  if (id === OWID) state.source = 'owid';
+  else if (id === WB) state.source = 'world-bank';
+  else if (id === SUMMARY || state.demos.some((d) => d.id === id)) state.source = 'tableau';
+  syncSourceNavigation();
+  setContextMenu(false);
+  setCountryMenu(false);
+  wbSetCountryMenu(false);
   // The full-page chat is a view of its own; the side drawer closes for it.
   const page = id === ASK;
   document.body.classList.toggle('chat-full', page);
-  if (page) document.body.classList.remove('chat-open');
+  if (page || id === 'welcome') document.body.classList.remove('chat-open');
   else if (document.body.classList.contains('chat-open')) setContext(dashboardContext(id));
   syncChatChrome();
+  if (id !== ASK) setContext(dashboardContext(id));
+  syncSend();
   viewFor(id); // create it first so it can be marked active
   document.querySelectorAll('.view').forEach((v) => {
     const active = v.id === 'view-' + id;
@@ -691,14 +471,466 @@ function show(id) {
   renderNow();
 }
 function select(id) {
+  if (id === WB) {
+    show(id);
+    if (!state.wb) loadWb();
+    if (state.agent) {
+      if (!chat.id && !$('chat-log').children.length) openChat(null, { page: false });
+      else setDrawer(true);
+    }
+    return;
+  }
+  if (id === OWID) {
+    show(id);
+    if (!state.owid) loadOwid();
+    if (state.agent) {
+      if (!chat.id && !$('chat-log').children.length) openChat(null, { page: false });
+      else setDrawer(true);
+    }
+    return;
+  }
   if (id === SUMMARY) {
     show(SUMMARY);
     if (!state.summary) runSummary();
     return;
   }
   show(id);
-  if (id !== 'welcome' && !(state.items[id] || {}).status) openDemo(id);
+  // The cached Live label can outlive the tab or bridge while another source is active.
+  if (id !== 'welcome') openDemo(id);
 }
+
+// --- Our World in Data ---------------------------------------------------
+// The applied state belongs to Tabby. Native OWID iframe interactions are not read back.
+function owidReady() {
+  return Boolean(state.owidAnalysis) && !state.owidBusy && !state.owidDirty;
+}
+function owidContext() {
+  const label = state.owidAnalysis?.label || 'Apply an analysis scope';
+  return [{ id: OWID, source: 'owid', name: 'OWID · Life expectancy · ' + label }];
+}
+
+// Search does not change the analysis. Adding or removing a chip creates an unapplied draft.
+function matchingCountries(countries, selected, query) {
+  const normalize = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const q = normalize(query);
+  return countries.filter((c) => !selected.includes(c.code) && (normalize(c.name).includes(q) || normalize(c.code).includes(q)));
+}
+function countryResults() {
+  return matchingCountries(state.owid?.countries || [], countryPicker.selected, $('owid-country-search').value);
+}
+function highlightCountryOption(scroll = false) {
+  const options = [...$('owid-country-options').children];
+  for (const [i, option] of options.entries()) option.dataset.active = String(i === countryPicker.active);
+  const active = countryPicker.open && options[countryPicker.active];
+  if (active) {
+    $('owid-country-search').setAttribute('aria-activedescendant', active.id);
+    if (scroll) active.scrollIntoView({ block: 'nearest' });
+  } else $('owid-country-search').removeAttribute('aria-activedescendant');
+}
+function renderCountryOptions() {
+  const results = countryResults();
+  const limit = countryPicker.selected.length >= 10;
+  const box = $('owid-country-options');
+  box.replaceChildren();
+  countryPicker.active = Math.min(countryPicker.active, results.length - 1);
+  for (const [i, country] of results.entries()) {
+    const option = document.createElement('button');
+    option.type = 'button'; option.className = 'country-option'; option.tabIndex = -1;
+    option.id = 'owid-country-option-' + country.code;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
+    option.setAttribute('aria-disabled', String(limit));
+    const name = document.createElement('span'); name.textContent = country.name;
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = country.code;
+    option.append(name, code);
+    // Keep keyboard focus in the combobox, including when clicking a result.
+    option.addEventListener('mousedown', (e) => e.preventDefault());
+    option.addEventListener('mouseenter', () => { countryPicker.active = i; highlightCountryOption(); });
+    option.addEventListener('click', () => addCountry(country.code));
+    box.append(option);
+  }
+  $('owid-country-status').textContent = limit ? '10 countries selected. Remove one to add another.'
+    : !results.length ? 'No matching countries. Try another name or code.'
+    : `${results.length} ${results.length === 1 ? 'country' : 'countries'} available`;
+  highlightCountryOption();
+}
+function setCountryMenu(open) {
+  countryPicker.open = open && !$('owid-country-search').disabled;
+  if (!countryPicker.open) countryPicker.active = -1;
+  $('owid-country-dropdown').hidden = !countryPicker.open;
+  $('owid-country-search').setAttribute('aria-expanded', String(countryPicker.open));
+  $('owid-country-toggle').setAttribute('aria-expanded', String(countryPicker.open));
+  if (!countryPicker.open) $('owid-country-search').value = '';
+  if (countryPicker.open) renderCountryOptions();
+  else highlightCountryOption();
+}
+function renderCountryPicker() {
+  const chips = $('owid-country-chips');
+  chips.replaceChildren();
+  for (const code of countryPicker.selected) {
+    const country = state.owid.countries.find((c) => c.code === code);
+    const chip = document.createElement('span'); chip.className = 'country-chip';
+    const name = document.createElement('span'); name.textContent = country.name;
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + country.name);
+    remove.title = 'Remove ' + country.name;
+    remove.addEventListener('click', () => removeCountry(code));
+    chip.append(name, remove); chips.append(chip);
+  }
+  $('owid-country-count').textContent = `${countryPicker.selected.length} of 10 selected`;
+  const names = countryPicker.selected.map((code) => state.owid.countries.find((c) => c.code === code).name);
+  $('owid-country-summary').textContent = names.join(', ') || 'Select countries…';
+  $('owid-country-toggle').title = names.join(', ') || 'Select countries';
+  renderCountryOptions();
+  syncOwidControls();
+}
+function markOwidScopeDirty() {
+  state.owidDirty = true;
+  $('owid-scope-label').textContent = 'Selection changed. Apply scope before asking Tabby.';
+  syncSend();
+}
+function addCountry(code) {
+  if ($('owid-country-search').disabled || countryPicker.selected.includes(code)
+    || !state.owid?.countries.some((c) => c.code === code) || countryPicker.selected.length >= 10) return false;
+  countryPicker.selected.push(code);
+  $('owid-country-search').value = '';
+  countryPicker.active = -1;
+  renderCountryPicker(); markOwidScopeDirty();
+  $('owid-country-search').focus(); setCountryMenu(true);
+  return true;
+}
+function removeCountry(code) {
+  if ($('owid-country-search').disabled || !countryPicker.selected.includes(code)) return;
+  countryPicker.selected = countryPicker.selected.filter((c) => c !== code);
+  countryPicker.active = -1;
+  renderCountryPicker(); markOwidScopeDirty();
+  $('owid-country-search').focus(); setCountryMenu(true);
+}
+$('owid-country-search').addEventListener('focus', () => { countryPicker.active = -1; setCountryMenu(true); });
+$('owid-country-search').addEventListener('input', () => { countryPicker.active = -1; setCountryMenu(true); });
+$('owid-country-search').addEventListener('keydown', (e) => {
+  const results = countryResults();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const delta = e.key === 'ArrowDown' ? 1 : -1;
+    const next = countryPicker.active < 0 ? (delta === 1 ? 0 : results.length - 1) : (countryPicker.active + delta + results.length) % results.length;
+    setCountryMenu(true);
+    countryPicker.active = results.length ? next : -1;
+    highlightCountryOption(true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); // Never submit the scope form from the search field.
+    if (countryPicker.open && results.length) addCountry(results[Math.max(0, countryPicker.active)].code);
+    else setCountryMenu(true);
+  } else if (e.key === 'Backspace' && !e.target.value && countryPicker.selected.length) {
+    e.preventDefault(); removeCountry(countryPicker.selected.at(-1));
+  }
+});
+$('owid-country-toggle').addEventListener('click', () => {
+  setCountryMenu(!countryPicker.open);
+  if (countryPicker.open) $('owid-country-search').focus();
+});
+$('owid-country-toggle').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); setCountryMenu(true); $('owid-country-search').focus();
+  } else if (e.key === 'Escape') setCountryMenu(false);
+});
+$('owid-country-picker').addEventListener('focusout', (e) => {
+  if (!e.currentTarget.contains(e.relatedTarget)) setCountryMenu(false);
+});
+$('owid-country-picker').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && countryPicker.open) {
+    e.preventDefault(); setCountryMenu(false); $('owid-country-toggle').focus();
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('owid-country-picker').contains(e.target)) setCountryMenu(false);
+});
+function readOwidScope() {
+  return { countries: [...countryPicker.selected], from: Number($('owid-from').value), to: Number($('owid-to').value) };
+}
+function resetOwidChart() {
+  if (state.owidAnalysis) $('owid-chart').src = state.owidAnalysis.embedUrl;
+}
+function syncOwidControls() {
+  const locked = !state.owid || state.owidBusy || chat.busy;
+  for (const id of ['owid-country-search', 'owid-country-toggle', 'owid-from', 'owid-to']) $(id).disabled = locked;
+  $('owid-apply').disabled = locked || !countryPicker.selected.length;
+  for (const remove of $('owid-country-chips').querySelectorAll('button')) remove.disabled = locked;
+  if (locked) setCountryMenu(false);
+  $('owid-refresh').disabled = state.owidBusy || chat.busy;
+  $('owid-reset').disabled = !state.owidAnalysis || state.owidBusy;
+}
+async function applyOwidScope(scope = readOwidScope()) {
+  const res = await fetch('/api/owid/life-expectancy/scope', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scope, snapshotId: state.owid.snapshotId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'The analysis scope could not be applied.');
+  state.owidAnalysis = data;
+  state.owidDirty = false;
+  $('owid-scope-label').textContent = 'Applied scope: ' + data.label;
+  $('owid-provenance').textContent = '';
+  const link = document.createElement('a');
+  link.href = data.sourceUrl; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Source and data notes';
+  link.title = data.citation;
+  $('owid-provenance').append(link, document.createTextNode(' · Extract retrieved ' + new Date(data.fetchedAt).toLocaleString()));
+  $('owid-error').textContent = data.limitations.join(' ');
+  resetOwidChart();
+  if (state.source === 'owid') setContext(owidContext());
+  setStatus(OWID, 'live');
+}
+async function loadOwid(refresh = false) {
+  if (state.owidBusy) return;
+  state.owidBusy = true;
+  state.owidDirty = true;
+  syncOwidControls(); syncSend();
+  setStatus(OWID, 'loading');
+  $('owid-error').textContent = '';
+  $('owid-scope-label').textContent = 'Loading life expectancy data…';
+  try {
+    const info = await api('/api/owid/life-expectancy' + (refresh ? '/refresh' : ''), refresh ? 'POST' : 'GET');
+    const previous = state.owidAnalysis?.scope || { countries: ['CAN', 'JPN', 'USA'], from: 2000, to: 2020 };
+    state.owid = info;
+    countryPicker.selected = previous.countries.filter((code) => info.countries.some((c) => c.code === code));
+    $('owid-country-search').value = '';
+    renderCountryPicker();
+    for (const id of ['owid-from', 'owid-to']) { $(id).min = info.minYear; $(id).max = info.maxYear; }
+    $('owid-from').value = Math.max(previous.from, info.minYear);
+    $('owid-to').value = Math.min(previous.to, info.maxYear);
+    await applyOwidScope();
+  } catch (err) {
+    $('owid-error').textContent = err.message + ' Use Refresh data to try again. Answers are paused until a scope is applied.';
+    $('owid-scope-label').textContent = 'Analysis scope is not ready.';
+    setStatus(OWID, 'error');
+  } finally {
+    state.owidBusy = false;
+    syncOwidControls(); syncSend();
+  }
+}
+$('owid-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!state.owid || state.owidBusy || chat.busy) return;
+  state.owidBusy = true; state.owidDirty = true; syncOwidControls(); syncSend();
+  try { await applyOwidScope(); }
+  catch (err) { $('owid-error').textContent = err.message; }
+  finally { state.owidBusy = false; syncOwidControls(); syncSend(); }
+});
+for (const id of ['owid-from', 'owid-to']) $(id).addEventListener('input', markOwidScopeDirty);
+$('owid-reset').addEventListener('click', resetOwidChart);
+$('owid-refresh').addEventListener('click', () => loadOwid(true));
+// --- World Bank GDP per capita -------------------------------------------
+function wbReady() { return Boolean(state.wbAnalysis) && !state.wbBusy && !state.wbDirty; }
+function wbContext() { return [{ id: WB, source: 'world-bank', name: 'World Bank · GDP per capita · ' + (state.wbAnalysis?.label || 'Apply an analysis scope') }]; }
+function wbCountryResults() {
+  return matchingCountries(state.wb?.countries || [], wbCountryPicker.selected, $('wb-country-search').value);
+}
+function wbHighlightCountryOption(scroll = false) {
+  const options = [...$('wb-country-options').children];
+  for (const [i, option] of options.entries()) option.dataset.active = String(i === wbCountryPicker.active);
+  const active = wbCountryPicker.open && options[wbCountryPicker.active];
+  if (active) {
+    $('wb-country-search').setAttribute('aria-activedescendant', active.id);
+    if (scroll) active.scrollIntoView({ block: 'nearest' });
+  } else $('wb-country-search').removeAttribute('aria-activedescendant');
+}
+function wbRenderCountryOptions() {
+  const results = wbCountryResults();
+  const limit = wbCountryPicker.selected.length >= 10;
+  const box = $('wb-country-options');
+  box.replaceChildren();
+  wbCountryPicker.active = Math.min(wbCountryPicker.active, results.length - 1);
+  for (const [i, country] of results.entries()) {
+    const option = document.createElement('button');
+    option.type = 'button'; option.className = 'country-option'; option.tabIndex = -1;
+    option.id = 'wb-country-option-' + country.code;
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'false');
+    option.setAttribute('aria-disabled', String(limit));
+    const name = document.createElement('span'); name.textContent = country.name;
+    const code = document.createElement('span'); code.className = 'code'; code.textContent = country.code;
+    option.append(name, code);
+    // Keep keyboard focus in the combobox, including when clicking a result.
+    option.addEventListener('mousedown', (e) => e.preventDefault());
+    option.addEventListener('mouseenter', () => { wbCountryPicker.active = i; wbHighlightCountryOption(); });
+    option.addEventListener('click', () => wbAddCountry(country.code));
+    box.append(option);
+  }
+  $('wb-country-status').textContent = limit ? '10 countries selected. Remove one to add another.'
+    : !results.length ? 'No matching countries. Try another name or code.'
+    : `${results.length} ${results.length === 1 ? 'country' : 'countries'} available`;
+  wbHighlightCountryOption();
+}
+function wbSetCountryMenu(open) {
+  wbCountryPicker.open = open && !$('wb-country-search').disabled;
+  if (!wbCountryPicker.open) wbCountryPicker.active = -1;
+  $('wb-country-dropdown').hidden = !wbCountryPicker.open;
+  $('wb-country-search').setAttribute('aria-expanded', String(wbCountryPicker.open));
+  $('wb-country-toggle').setAttribute('aria-expanded', String(wbCountryPicker.open));
+  if (!wbCountryPicker.open) $('wb-country-search').value = '';
+  if (wbCountryPicker.open) wbRenderCountryOptions();
+  else wbHighlightCountryOption();
+}
+function wbRenderCountryPicker() {
+  const chips = $('wb-country-chips');
+  chips.replaceChildren();
+  for (const code of wbCountryPicker.selected) {
+    const country = state.wb.countries.find((c) => c.code === code);
+    const chip = document.createElement('span'); chip.className = 'country-chip';
+    const name = document.createElement('span'); name.textContent = country.name;
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + country.name);
+    remove.title = 'Remove ' + country.name;
+    remove.addEventListener('click', () => wbRemoveCountry(code));
+    chip.append(name, remove); chips.append(chip);
+  }
+  $('wb-country-count').textContent = `${wbCountryPicker.selected.length} of 10 selected`;
+  const names = wbCountryPicker.selected.map((code) => state.wb.countries.find((c) => c.code === code).name);
+  $('wb-country-summary').textContent = names.join(', ') || 'Select countries…';
+  $('wb-country-toggle').title = names.join(', ') || 'Select countries';
+  wbRenderCountryOptions();
+  syncWbControls();
+}
+function markWbScopeDirty() {
+  state.wbDirty = true;
+  $('wb-scope-label').textContent = 'Selection changed. Apply scope before asking Tabby.';
+  syncSend();
+}
+function wbAddCountry(code) {
+  if ($('wb-country-search').disabled || wbCountryPicker.selected.includes(code)
+    || !state.wb?.countries.some((c) => c.code === code) || wbCountryPicker.selected.length >= 10) return false;
+  wbCountryPicker.selected.push(code);
+  $('wb-country-search').value = '';
+  wbCountryPicker.active = -1;
+  wbRenderCountryPicker(); markWbScopeDirty();
+  $('wb-country-search').focus(); wbSetCountryMenu(true);
+  return true;
+}
+function wbRemoveCountry(code) {
+  if ($('wb-country-search').disabled || !wbCountryPicker.selected.includes(code)) return;
+  wbCountryPicker.selected = wbCountryPicker.selected.filter((c) => c !== code);
+  wbCountryPicker.active = -1;
+  wbRenderCountryPicker(); markWbScopeDirty();
+  $('wb-country-search').focus(); wbSetCountryMenu(true);
+}
+$('wb-country-search').addEventListener('focus', () => { wbCountryPicker.active = -1; wbSetCountryMenu(true); });
+$('wb-country-search').addEventListener('input', () => { wbCountryPicker.active = -1; wbSetCountryMenu(true); });
+$('wb-country-search').addEventListener('keydown', (e) => {
+  const results = wbCountryResults();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const delta = e.key === 'ArrowDown' ? 1 : -1;
+    const next = wbCountryPicker.active < 0 ? (delta === 1 ? 0 : results.length - 1) : (wbCountryPicker.active + delta + results.length) % results.length;
+    wbSetCountryMenu(true);
+    wbCountryPicker.active = results.length ? next : -1;
+    wbHighlightCountryOption(true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault(); // Never submit the scope form from the search field.
+    if (wbCountryPicker.open && results.length) wbAddCountry(results[Math.max(0, wbCountryPicker.active)].code);
+    else wbSetCountryMenu(true);
+  } else if (e.key === 'Backspace' && !e.target.value && wbCountryPicker.selected.length) {
+    e.preventDefault(); wbRemoveCountry(wbCountryPicker.selected.at(-1));
+  }
+});
+$('wb-country-toggle').addEventListener('click', () => {
+  wbSetCountryMenu(!wbCountryPicker.open);
+  if (wbCountryPicker.open) $('wb-country-search').focus();
+});
+$('wb-country-toggle').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); wbSetCountryMenu(true); $('wb-country-search').focus();
+  } else if (e.key === 'Escape') wbSetCountryMenu(false);
+});
+$('wb-country-picker').addEventListener('focusout', (e) => {
+  if (!e.currentTarget.contains(e.relatedTarget)) wbSetCountryMenu(false);
+});
+$('wb-country-picker').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && wbCountryPicker.open) {
+    e.preventDefault(); wbSetCountryMenu(false); $('wb-country-toggle').focus();
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('wb-country-picker').contains(e.target)) wbSetCountryMenu(false);
+});
+function readWbScope() {
+  return { countries: [...wbCountryPicker.selected], from: Number($('wb-from').value), to: Number($('wb-to').value) };
+}
+function resetWbChart() {
+  if (state.wbAnalysis) window.TabbyWorldBankChart.render($('wb-chart'), state.wbAnalysis);
+}
+function syncWbControls() {
+  const locked = !state.wb || state.wbBusy || chat.busy;
+  for (const id of ['wb-country-search', 'wb-country-toggle', 'wb-from', 'wb-to']) $(id).disabled = locked;
+  $('wb-apply').disabled = locked || !wbCountryPicker.selected.length;
+  for (const remove of $('wb-country-chips').querySelectorAll('button')) remove.disabled = locked;
+  if (locked) wbSetCountryMenu(false);
+  $('wb-refresh').disabled = state.wbBusy || chat.busy;
+  $('wb-reset').disabled = !state.wbAnalysis || state.wbBusy;
+}
+async function applyWbScope(scope = readWbScope()) {
+  const res = await fetch('/api/world-bank/gdp-per-capita/scope', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scope, snapshotId: state.wb.snapshotId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'The analysis scope could not be applied.');
+  state.wbAnalysis = data;
+  state.wbDirty = false;
+  $('wb-scope-label').textContent = 'Applied scope: ' + data.label;
+  $('wb-provenance').textContent = '';
+  const link = document.createElement('a');
+  link.href = data.sourceUrl; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Source and data notes';
+  link.title = data.citation;
+  $('wb-provenance').append(link, document.createTextNode(' · CC BY 4.0 · World Bank update ' + (data.lastUpdated || 'not supplied') + ' · Extract retrieved ' + new Date(data.fetchedAt).toLocaleString()));
+  $('wb-error').textContent = data.limitations.join(' ');
+  resetWbChart();
+  if (state.source === 'world-bank') setContext(wbContext());
+  setStatus(WB, 'live');
+}
+async function loadWb(refresh = false) {
+  if (state.wbBusy) return;
+  state.wbBusy = true;
+  state.wbDirty = true;
+  syncWbControls(); syncSend();
+  setStatus(WB, 'loading');
+  $('wb-error').textContent = '';
+  $('wb-scope-label').textContent = 'Loading GDP per capita data…';
+  try {
+    const info = await api('/api/world-bank/gdp-per-capita' + (refresh ? '/refresh' : ''), refresh ? 'POST' : 'GET');
+    const previous = state.wbAnalysis?.scope || { countries: ['CAN', 'JPN', 'USA'], from: 2000, to: 2020 };
+    state.wb = info;
+    wbCountryPicker.selected = previous.countries.filter((code) => info.countries.some((c) => c.code === code));
+    $('wb-country-search').value = '';
+    wbRenderCountryPicker();
+    for (const id of ['wb-from', 'wb-to']) { $(id).min = info.minYear; $(id).max = info.maxYear; }
+    $('wb-from').value = Math.max(previous.from, info.minYear);
+    $('wb-to').value = Math.min(previous.to, info.maxYear);
+    await applyWbScope();
+  } catch (err) {
+    $('wb-error').textContent = err.message + ' Use Refresh data to try again. Answers are paused until a scope is applied.';
+    $('wb-scope-label').textContent = 'Analysis scope is not ready.';
+    setStatus(WB, 'error');
+  } finally {
+    state.wbBusy = false;
+    syncWbControls(); syncSend();
+  }
+}
+$('wb-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!state.wb || state.wbBusy || chat.busy) return;
+  state.wbBusy = true; state.wbDirty = true; syncWbControls(); syncSend();
+  try { await applyWbScope(); }
+  catch (err) { $('wb-error').textContent = err.message; }
+  finally { state.wbBusy = false; syncWbControls(); syncSend(); }
+});
+for (const id of ['wb-from', 'wb-to']) $(id).addEventListener('input', markWbScopeDirty);
+$('wb-reset').addEventListener('click', resetWbChart);
+$('wb-refresh').addEventListener('click', () => loadWb(true));
+function selectSource(source) {
+  const target = { tableau: 'overview', owid: OWID, 'world-bank': WB }[source];
+  if (typeof target === 'string') select(target);
+}
+$('data-source').addEventListener('change', (event) => selectSource(event.target.value));
 
 // A dashboard view: title, what the dashboard shows and who uses it, then
 // the live dashboard. Returns the area the dashboard goes in.
@@ -708,48 +940,52 @@ function dashFrame(id) {
   if (frame) return frame;
   const d = state.demos.find((x) => x.id === id) || {};
   view.classList.add('dash');
-  view.innerHTML = '<header class="dash-head"><p class="kicker">Superstore dashboard</p><h1></h1><p class="about"></p><p class="meta"></p></header><div class="dash-frame"></div>';
+  view.innerHTML = '<header class="dash-head"><p class="kicker"></p><h1></h1><p class="about"></p><p class="meta"></p></header><div class="dash-frame"></div>';
+  view.querySelector('.kicker').textContent = d.kicker || 'Superstore dashboard';
   view.querySelector('h1').textContent = d.label ? split(d.label).name : nameOf(id);
   const about = view.querySelector('.about');
   if (d.description) about.textContent = d.description; else about.remove();
-  view.querySelector('.meta').textContent = (d.audience ? 'Used by ' + d.audience + ' · ' : '') + 'Superstore sample data on Tableau Public';
+  view.querySelector('.meta').textContent = (d.audience ? 'Used by ' + d.audience + ' · ' : '') + (d.sourceNote || 'Superstore sample data on Tableau Public');
+  if (d.sourceUrl) {
+    const link = document.createElement('a');
+    link.href = d.sourceUrl; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Dashboard source';
+    view.querySelector('.meta').append(' · ', link);
+  }
   return view.querySelector('.dash-frame');
 }
 
 async function openDemo(id, { replay = false } = {}) {
+  if (state.items[id]?.opening) return;
   setStatus(id, 'loading');
+  state.items[id].opening = true;
   const frame = dashFrame(id);
   try {
     const { session, tabUrl } = await api(`/api/show/${id}${replay ? '?replay=1' : ''}`, 'POST');
-    frame.innerHTML = '';
-    const f = document.createElement('iframe');
-    f.title = nameOf(id);
-    f.src = tabUrl;
-    f.allow = 'fullscreen';
-    frame.append(f);
+    // Keep a healthy iframe and its filters intact. Only mount a replacement session.
+    if (frame.querySelector('iframe')?.src !== tabUrl) {
+      frame.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.title = nameOf(id);
+      f.src = tabUrl;
+      f.allow = 'fullscreen';
+      const surface = document.createElement('div');
+      surface.className = 'viz-surface';
+      surface.append(f);
+      frame.append(surface);
+    }
     const ready = await api(`/api/ready/${session}`);
-    setStatus(id, ready.ready ? 'live' : 'error');
+    if (!ready.ready) throw new Error(ready.error || 'The dashboard could not become interactive.');
+    setStatus(id, 'live');
   } catch (err) {
     setStatus(id, 'error');
     frame.innerHTML = '<p class="dash-error error"></p>';
     frame.firstChild.textContent = `This dashboard didn’t load: ${err.message}. Check the internet connection, then choose Run again.`;
+  } finally {
+    state.items[id].opening = false;
   }
 }
 
-// Default demo: Superstore Overview loads in the background and the welcome
-// page shows its progress. The presenter opens it when they're ready.
-const WELCOME_STATUS = {
-  loading: ['loading', 'Superstore Overview is loading in the background…'],
-  live: ['ready', 'Superstore Overview is ready. Open it whenever you like.'],
-  error: ['error', 'Superstore Overview didn’t load. Check the internet connection, then try again.'],
-};
-function renderWelcome(status) {
-  const [boxState, text] = WELCOME_STATUS[status] || WELCOME_STATUS.loading;
-  $('welcome-box').dataset.state = boxState;
-  $('welcome-status').textContent = text;
-  $('welcome-go').textContent = status === 'error' ? 'Try again' : 'View Superstore Overview';
-  $('welcome-go').disabled = status === 'loading';
-}
+// Default demo: the featured healthcare dashboard opens on demand.
 
 // --- Executive summary ---------------------------------------------------
 // Progress mark for a summary tile: spinner while analyzing, check when done.
@@ -776,7 +1012,7 @@ async function runSummary() {
   reportMessage('The report is being generated…', 'It appears here when all six dashboards are done.', true);
   const grid = $('summary-grid');
   grid.innerHTML = '';
-  for (const d of state.demos) {
+  for (const d of state.demos.filter(d => d.inSummary !== false)) {
     const { name } = split(d.label);
     const cell = document.createElement('div');
     cell.className = 'cell';
@@ -821,7 +1057,8 @@ async function pollSummary() {
       $('summary-report').innerHTML = '';
       const f = document.createElement('iframe');
       f.title = 'Executive summary report';
-      f.src = s.reportUrl;
+      const reportName = s.reportUrl.match(/\/artifacts\/([a-zA-Z0-9][a-zA-Z0-9._-]*\.html)$/i)?.[1];
+      f.src = reportName ? (typeof TabbyDemoThemes !== 'undefined' ? TabbyDemoThemes.reportUrl(reportName) : '/api/report/view?name=' + encodeURIComponent(reportName)) : s.reportUrl;
       $('summary-report').append(f);
       // Point the presenter at the report without leaving the dashboards.
       $('tab-report').textContent = 'Report is Ready';
@@ -861,7 +1098,8 @@ async function downloadReport(b, format, reportName) {
   try {
     const params = new URLSearchParams({ format });
     if (reportName) params.set('name', reportName);
-    const res = await fetch('/api/report/download?' + params);
+    const res = await fetch(typeof TabbyDemoThemes !== 'undefined'
+      ? TabbyDemoThemes.reportUrl(reportName, format) : '/api/report/download?' + params);
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
     const blob = await res.blob();
     const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'report.' + format;
@@ -887,55 +1125,45 @@ document.addEventListener('click', (event) => {
 $('tab-report').addEventListener('click', () => selectTab('report'));
 
 // --- Controls ------------------------------------------------------------
-$('toggle').addEventListener('click', () => {
-  const collapsed = document.body.classList.toggle('collapsed');
+function setSidebarCollapsed(collapsed) {
+  document.body.classList.toggle('collapsed', collapsed);
+  $('panel').inert = collapsed;
   $('toggle').setAttribute('aria-expanded', String(!collapsed));
   $('toggle').title = collapsed ? 'Show menu' : 'Hide menu';
+}
+const narrowSidebar = matchMedia('(max-width: 700px)');
+setSidebarCollapsed(narrowSidebar.matches);
+narrowSidebar.addEventListener('change', event => setSidebarCollapsed(event.matches));
+$('toggle').addEventListener('click', () => {
+  setSidebarCollapsed(!document.body.classList.contains('collapsed'));
 });
 $('replay').addEventListener('click', () => {
-  if (state.current === SUMMARY) runSummary();
+  if (state.current === WB) { resetWbChart(); if (!wbReady()) loadWb(true); }
+  else if (state.current === OWID) { resetOwidChart(); if (!owidReady()) loadOwid(true); }
+  else if (state.current === SUMMARY) runSummary();
   else openDemo(state.current, { replay: true });
 });
-$('welcome-go').addEventListener('click', () => {
-  // Enabled once the Overview is live, or after it failed ("Try again").
-  if ((state.items.overview || {}).status === 'error') {
-    show('overview');
-    openDemo('overview', { replay: true });
-  } else {
-    select('overview');
-  }
-});
-
-// Data-inspired backdrop: a nightingale chart built from the six demos.
-function drawArt() {
-  const svg = $('art');
-  const ns = 'http://www.w3.org/2000/svg';
-  const n = 24;
-  for (let ring = 60; ring <= 180; ring += 40) {
-    const c = document.createElementNS(ns, 'circle');
-    c.setAttribute('r', ring);
-    c.setAttribute('fill', 'none');
-    c.setAttribute('stroke', 'var(--border)');
-    c.setAttribute('stroke-dasharray', ring === 180 ? '0' : '2 6');
-    svg.append(c);
-  }
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 0.82) / n) * Math.PI * 2;
-    const r = 70 + 110 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6));
-    const p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', `M0 0 L${r * Math.cos(a0)} ${r * Math.sin(a0)} A${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} Z`);
-    p.setAttribute('fill', i % 3 === 0 ? 'var(--art-b)' : 'var(--art-a)');
-    p.setAttribute('fill-opacity', i % 3 === 0 ? '.55' : '.35');
-    p.setAttribute('stroke', 'var(--art-a)');
-    p.setAttribute('stroke-width', '1');
-    svg.append(p);
-  }
-  const hub = document.createElementNS(ns, 'circle');
-  hub.setAttribute('r', 22);
-  hub.setAttribute('fill', 'var(--surface)');
-  hub.setAttribute('stroke', 'var(--art-b)');
-  svg.append(hub);
+function renderWelcomeDemo() {
+  const hasHealthcare = state.demos.some(d => d.id === HEALTHCARE);
+  $('welcome-healthcare').hidden = !hasHealthcare;
+  $('welcome-healthcare-questions').hidden = !hasHealthcare;
+  $('welcome-healthcare-run').disabled = !hasHealthcare;
 }
+$('welcome-healthcare-run').addEventListener('click', () => select(HEALTHCARE));
+async function previewHealthcareQuestion(question) {
+  if (!state.demos.some(d => d.id === HEALTHCARE)) return;
+  select(HEALTHCARE);
+  await openChat(null, { page: false });
+  // A different navigation/chat selected during setup owns the composer now.
+  if (state.current !== HEALTHCARE || chat.id !== null) return;
+  const input = $('chat-input');
+  input.value = question;
+  autosize();
+  input.focus();
+}
+document.querySelectorAll('[data-healthcare-question]').forEach(button => {
+  button.addEventListener('click', () => previewHealthcareQuestion(button.querySelector('.question-card-text').textContent.trim()));
+});
 
 // --- Ask Tabby -------------------------------------------------------------
 // The chat drawer talks to the agent through /api/chats. Answers stream in as
@@ -970,6 +1198,8 @@ function setDrawer(open) {
 // the presenter adds on the full page. The page sends their ids with each
 // question; the server tells the agent which ones they are.
 function dashboardContext(viewId) {
+  if (state.source === 'world-bank') return wbContext();
+  if (state.source === 'owid') return owidContext();
   return state.demos.some((d) => d.id === viewId) ? [{ id: viewId, name: nameOf(viewId) }] : [];
 }
 function asContextList(ctx) {
@@ -981,7 +1211,8 @@ function namesOf(list) {
 }
 function setContext(list) {
   // Keep the menu's order so the chips don't jump around.
-  chat.context = state.demos.filter((d) => list.some((c) => c.id === d.id)).map((d) => ({ id: d.id, name: nameOf(d.id) }));
+  chat.context = state.source === 'world-bank' ? wbContext() : state.source === 'owid' ? owidContext()
+    : state.demos.filter((d) => list.some((c) => c.id === d.id)).map((d) => ({ id: d.id, source: 'tableau', name: nameOf(d.id) }));
   const chips = $('ctx-chips');
   chips.innerHTML = '';
   for (const c of chat.context) {
@@ -990,6 +1221,8 @@ function setContext(list) {
     chip.innerHTML = DASH_ICON + '<span></span><button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
     chip.querySelector('span').textContent = c.name;
     const remove = chip.querySelector('button');
+    remove.hidden = state.source !== 'tableau';
+    if (state.source !== 'tableau') remove.style.display = 'none';
     remove.title = 'Remove ' + c.name;
     remove.setAttribute('aria-label', 'Remove ' + c.name);
     remove.addEventListener('click', () => {
@@ -1002,11 +1235,27 @@ function setContext(list) {
   if (!$('ctx-menu').hidden) renderContextMenu();
   const intro = document.querySelector('.chat-intro p');
   if (intro) intro.textContent = introText();
+  if ($('chat').classList.contains('empty')) renderIntro();
+  if (!chat.files.length) $('chat-input').placeholder = state.source === 'world-bank' ? 'Ask about GDP per capita in the applied scope…' : state.source === 'owid' ? 'Ask about life expectancy in the applied scope…' : 'Ask about the dashboards on screen…';
 }
 function introText() {
+  if (state.source === 'world-bank') return 'Ask about GDP per capita using the countries and years applied above the chart. Values are in constant 2015 US dollars per person.';
+  if (state.source === 'owid') return 'Ask about life expectancy using the countries and years applied above the chart. To change the comparison, apply a new scope first.';
   return chat.context.length
     ? `Tabby is looking at ${namesOf(chat.context)} with you. Ask about ${chat.context.length > 1 ? 'them' : 'it'} and watch the dashboard respond.`
-    : 'Tabby answers from the live Superstore dashboards and drives them on screen while it works.';
+    : 'Choose a dashboard for business or healthcare questions, then watch it respond as Tabby works.';
+}
+
+function tableauSuggestions() {
+  const selected = state.demos.filter(d => chat.context.some(c => c.id === d.id));
+  if (selected.length === 1 && selected[0].suggestions?.length) return selected[0].suggestions;
+  // A mixed context needs neutral prompts; sales questions would imply the ER has sales data.
+  if (selected.some(d => d.inSummary === false)) return [
+    'Summarize each selected dashboard separately, including its current scope and source.',
+    'What limitations should I understand before comparing these dashboards?',
+    'Create a report with a separate section and source for each dashboard.',
+  ];
+  return SUGGESTIONS;
 }
 // A divider in the conversation whenever the dashboards being asked about change.
 function contextNote(list) {
@@ -1018,7 +1267,7 @@ function contextNote(list) {
 }
 function appendUser(log, text, ctx, files = []) {
   const list = asContextList(ctx);
-  const key = list.map((c) => c.id).join(',');
+  const key = JSON.stringify(list);
   if (list.length && key !== chat.lastContext) log.append(contextNote(list));
   chat.lastContext = key;
   if (files.length) {
@@ -1111,12 +1360,15 @@ function syncChatChrome() {
 }
 function setBusy(busy) {
   chat.busy = busy;
+  syncOwidControls();
+  syncWbControls();
   syncSend();
 }
 // Send waits for attached files to finish uploading; Stop is always available.
 function syncSend() {
-  const wait = !chat.busy && uploading();
-  $('chat-send').textContent = chat.busy ? 'Stop' : wait ? 'Uploading…' : 'Send';
+  const scopeWait = state.source === 'owid' && !owidReady() || state.source === 'world-bank' && !wbReady();
+  const wait = !chat.busy && (uploading() || scopeWait);
+  $('chat-send').textContent = chat.busy ? 'Stop' : uploading() ? 'Uploading…' : scopeWait ? 'Apply scope' : 'Send';
   $('chat-send').classList.toggle('stop', chat.busy);
   $('chat-send').disabled = wait;
 }
@@ -1191,7 +1443,7 @@ async function openChat(id, { page = inPage() } = {}) {
   chat.id = id;
   setBusy(false);
   chat.lastContext = '';
-  if (page) { show(ASK); setContext([]); }
+  if (page) { show(ASK); setContext(dashboardContext(state.lastView)); }
   else setDrawer(true);
   markActiveChat();
   const log = $('chat-log');
@@ -1239,7 +1491,16 @@ function renderIntro() {
   $('chat-log').querySelector('.chat-intro p').textContent = introText();
   const box = $('chat-suggest');
   box.innerHTML = '';
-  for (const q of SUGGESTIONS) {
+  const suggestions = state.source === 'world-bank' ? [
+    'How did GDP per capita change over the selected years for each country?',
+    'Which country had the highest GDP per capita in the final year?',
+    'Are any observations missing in this comparison?',
+  ] : state.source === 'owid' ? [
+    'How did life expectancy change for each selected country, and how did the gap between countries change?',
+    'Which selected country had the highest life expectancy in the final year? Note any missing observations.',
+    'Create a population-health briefing from this life expectancy comparison, with the applied scope and data limitations.',
+  ] : tableauSuggestions();
+  for (const q of suggestions) {
     const b = document.createElement('button');
     b.className = 'chip';
     b.type = 'button';
@@ -1353,6 +1614,12 @@ async function send(text) {
   text = text.trim();
   if (chat.busy) return;
   if (uploading()) return;
+  if (state.source === 'owid' && !owidReady() || state.source === 'world-bank' && !wbReady()) return;
+  // Capture before any await: a sidebar switch must not retarget an in-flight question.
+  const source = state.source;
+  const context = chat.context.map((c) => ({ ...c }));
+  const analysis = source === 'world-bank' ? state.wbAnalysis : state.owidAnalysis;
+  if (source === 'owid') resetOwidChart();
   const files = chat.files.filter((f) => f.status === 'ready');
   if (!text && !files.length) return;
   stopDictation();
@@ -1364,7 +1631,7 @@ async function send(text) {
   const log = $('chat-log');
   log.querySelector('.chat-intro')?.remove();
   setEmpty(false);
-  appendUser(log, text, chat.context, files);
+  appendUser(log, text, context, files);
   const work = workingEl('Thinking');
   log.append(work);
   scrollDown();
@@ -1383,7 +1650,8 @@ async function send(text) {
     const res = await fetch(`/api/chats/${id}/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, context: chat.context.map((c) => c.id), files: files.map((f) => f.id) }),
+      body: JSON.stringify({ text, source, context: context.map((c) => c.id), files: files.map((f) => f.id),
+        ...(source === 'owid' ? { owidScope: analysis.scope, snapshotId: analysis.snapshotId } : source === 'world-bank' ? { worldBankScope: analysis.scope, snapshotId: analysis.snapshotId } : {}) }),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
     renderChatList();
@@ -1457,8 +1725,9 @@ function link(label, href) {
   const file = href.match(/\/artifacts\/[^/?#]+\.(html|pdf)$/);
   if (!file) return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
   const kind = file[1];
-  const open = `<a class="file${kind === 'html' ? ' primary' : ''}" href="${href}" target="_blank" rel="noopener">${FILE_ICON[kind === 'html' ? 'html' : 'file']}${label || FILE_LABEL[kind]}</a>`;
   const local = href.match(/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/artifacts\/([a-zA-Z0-9][a-zA-Z0-9._-]*\.html)$/i);
+  const target = kind === 'html' && local ? (typeof TabbyDemoThemes !== 'undefined' ? TabbyDemoThemes.reportUrl(local[1]) : '/api/report/view?name=' + encodeURIComponent(local[1])) : href;
+  const open = `<a class="file${kind === 'html' ? ' primary' : ''}" href="${target}" target="_blank" rel="noopener">${FILE_ICON[kind === 'html' ? 'html' : 'file']}${label || FILE_LABEL[kind]}</a>`;
   if (kind !== 'html' || !local) return open;
   return open + ['html', 'pdf'].map((format) => {
     const disabled = format === 'pdf' && pdfUnavailableReason ? ` disabled title="${esc(pdfUnavailableReason)}"` : '';
@@ -1563,7 +1832,7 @@ function renderFiles() {
   for (const f of chat.files) tray.append(fileChip(f, () => removeFile(f)));
   $('chat-input').placeholder = chat.files.length
     ? `Ask about ${chat.files.length === 1 ? 'this file' : 'these files'}, or just send for an overview…`
-    : 'Ask about the dashboards on screen…';
+    : state.source === 'world-bank' ? 'Ask about GDP per capita in the applied scope…' : state.source === 'owid' ? 'Ask about life expectancy in the applied scope…' : 'Ask about the dashboards on screen…';
   syncSend();
 }
 function removeFile(f) {
@@ -1754,23 +2023,25 @@ const SETUP_CHOICES = {
 };
 let setupTimer = null;
 const setupRunning = (job) => Boolean(job) && ['install', 'signin', 'verify'].includes(job.step);
+let returnToSettings = false;
 let setupFrom = null; // the agent in use when the dialog opened, when switching
 
 function applyAgent(name) {
+  state.agent = name;
+  $('settings-agent-note').textContent = name ? 'Currently using ' + name + '.' : 'Connect an AI assistant to ask questions about your data.';
   if (name) {
     renderChatMenu();
     $('ask').hidden = false;
     $('setup-open').hidden = false;
     $('setup-open').textContent = 'Switch AI assistant';
-    $('agent-note').innerHTML = 'Ask Tabby questions with the button in the lower right. <strong></strong>';
-    $('agent-note').querySelector('strong').textContent = 'Agent: ' + name;
-    $('how-agent').innerHTML = '<strong>Ask Tabby</strong> follow-up questions with the button in the lower right. Tabby answers from the dashboards that are open.';
+    $('agent-note').textContent = 'Agent: ' + name;
+    $('how-agent').innerHTML = '<strong>Ask Tabby</strong> follow-up questions about the active source with the button in the lower right.';
     renderChatList();
   } else {
     $('setup-open').hidden = false;
     $('setup-open').textContent = 'Set up Ask Tabby';
     $('agent-note').textContent = 'Ask Tabby is off: it needs an AI assistant.';
-    $('how-agent').innerHTML = '<strong>Ask follow-up questions</strong> once Ask Tabby is set up (lower left).';
+    $('how-agent').innerHTML = '<strong>Ask follow-up questions</strong> once you connect an assistant in Settings.';
   }
 }
 
@@ -1780,6 +2051,10 @@ function setupPane(id) {
 }
 
 async function openSetup() {
+  if ($('demo-settings').open) {
+    returnToSettings = true;
+    $('demo-settings').close();
+  }
   setupPane('choose');
   const list = $('setup-choices');
   list.textContent = 'Checking this Mac…';
@@ -2005,6 +2280,8 @@ $('setup-code-copy').addEventListener('click', async () => {
   }
 });
 
+$('demo-settings-open').addEventListener('click', () => $('demo-settings').showModal());
+$('demo-settings-close').addEventListener('click', () => $('demo-settings').close());
 $('setup-open').addEventListener('click', openSetup);
 $('setup-close').addEventListener('click', () => $('setup').close());
 $('setup-x').addEventListener('click', () => $('setup').close());
@@ -2019,17 +2296,26 @@ $('setup-cancel').addEventListener('click', async () => {
   $('setup-cancel').disabled = false;
 });
 $('setup-start').addEventListener('click', () => {
+  returnToSettings = false;
   $('setup').close();
   openChat(null, { page: false });
 });
 // Escape closes the dialog; setup keeps going and the button reopens it.
-$('setup').addEventListener('close', () => clearTimeout(setupTimer));
+$('setup').addEventListener('close', () => {
+  clearTimeout(setupTimer);
+  if (returnToSettings) {
+    returnToSettings = false;
+    $('demo-settings').showModal();
+    $('setup-open').focus();
+  }
+});
 
 // --- Start ---------------------------------------------------------------
 (async function init() {
-  drawArt();
   const cfg = await api('/api/config');
+  if (typeof TabbyDemoThemes !== 'undefined') await TabbyDemoThemes.initialize(cfg.demoThemes);
   state.demos = cfg.demos;
+  renderWelcomeDemo();
   if (!cfg.pdf) {
     pdfUnavailableReason = cfg.pdfUnavailableReason || 'Install Google Chrome to download PDF';
     $('dl-pdf').disabled = true;
@@ -2040,7 +2326,6 @@ $('setup').addEventListener('close', () => clearTimeout(setupTimer));
   applyAgent(cfg.agent);
   resumeSetup();
   show('welcome');
-  openDemo('overview');
 })();
 </script>
 </body>

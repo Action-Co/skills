@@ -22,5 +22,21 @@
   "performance": {
     "description": "Are we hitting our numbers: actual sales against target, month by month, by segment and category.",
     "audience": "Regional sales managers, commercial leadership"
+  },
+  "healthcare-er": {
+    "label": "Hospital ER \u2014 visits, wait time & referrals",
+    "contextName": "Hospital ER \u00b7 RWFD",
+    "url": "https://public.tableau.com/views/HospitalERDashboardRWFD_17193077080150/Overview",
+    "description": "Explore emergency-department visits, admission rate, average wait time, satisfaction and referral mix in the selected period. Public synthetic data illustrates healthcare operations; it is not Aetna member or claims data.",
+    "audience": "Healthcare operations and analytics leaders",
+    "sourceNote": "Synthetic demonstration data (Real World Fake Data) \u00b7 Dashboard by Shreya Arya \u00b7 Not Aetna data",
+    "sourceUrl": "https://public.tableau.com/app/profile/shreya.arya/viz/HospitalERDashboardRWFD_17193077080150/Overview",
+    "guide": "demo/docs/healthcare-er.md",
+    "suggestions": [
+      "Summarize visits, admission rate, average wait time and satisfaction for the selected period, with prior-period comparisons.",
+      "Which referral departments account for the most visits in the selected period?",
+      "Create a brief healthcare operations report from this dashboard, including the selected period and synthetic-data source."
+    ],
+    "kicker": "Healthcare \u00b7 Tableau Public"
   }
 }

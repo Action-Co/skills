@@ -8,10 +8,30 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSyn
 import { join } from "node:path";
 import { headerNames, parseCsv } from "../tools/csv.ts";
 import { createReportDownloader } from "./report-downloads.ts";
+import { createReportStyler } from "./report-theme.ts";
+import { loadTheme, renderThemedPage, themeSelection } from "./theme.ts";
+import { createDemoThemes } from "./demo-themes.ts";
+import { createTableauSessionLoader, type TableauSession } from "./tableau-sessions.ts";
+import { buildDemoCatalog, demoSourceContext, type Demo } from "./demo-catalog.ts";
+import { createOwidSource, OWID_ID, owidPrompt, owidProvenance, type PreparedOwid } from "./owid.ts";
+import { createWorldBankSource, WORLD_BANK_ID, worldBankPrompt, worldBankProvenance, type PreparedWorldBank } from "./world-bank.ts";
 import { exportPdf, pdfExportUnavailableReason } from "../../plugins/tableau-analytics/skills/view-tableau-dashboard/src/report-export.ts";
 import { findChrome } from "../../plugins/tableau-analytics/skills/view-tableau-dashboard/src/session.ts";
 
 const APP_DIR = import.meta.dir;
+const themeConfig = readFileSync(join(APP_DIR, "..", "tabby-demo.conf"), "utf8");
+const theme = loadTheme({ requested: themeSelection(themeConfig, process.env.TABBY_THEME) });
+const demoThemes = createDemoThemes({ config: themeConfig, defaultBrand: theme.brand,
+  labels: { action: "Action", apple: "Apple", aetna: "Aetna" } });
+const pageTemplate = readFileSync(join(APP_DIR, "index.html"), "utf8")
+  .replace("<!-- TABBY_DEMO_THEME_SWITCHER -->", demoThemes.markup)
+  .replace("<!-- TABBY_DEMO_THEME_SCRIPT -->", demoThemes.enabled ? '<script src="/demo-theme-switcher.js"></script>' : "");
+const themedPages = new Map(demoThemes.choices.map(({ id }) => {
+  const brand = demoThemes.get(id)!;
+  const render = (appearance?: "light" | "dark") => renderThemedPage(pageTemplate, brand, appearance)
+    .replaceAll('/theme-assets/', `/theme-assets/${id}/`);
+  return [id, { system: render(), light: render("light"), dark: render("dark") }];
+}));
 const REPO_DIR = join(APP_DIR, "..", "..");
 const VIEW_DIR = join(REPO_DIR, "plugins/tableau-analytics/skills/view-tableau-dashboard");
 const TABLEAU_VIZ = join(VIEW_DIR, "tableau-viz.sh");
@@ -30,9 +50,9 @@ const CSV_TOOL = join(DEMO_DIR, "tools/tabby-csv.sh");
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_FILES_PER_MESSAGE = 5;
 const WORKFLOW = "daily-executive-summary";
+const owid = createOwidSource(join(VIEW_DIR, "temp/owid"));
+const worldBank = createWorldBankSource(join(VIEW_DIR, "temp/world-bank"));
 
-type Demo = { id: string; label: string; url: string; script?: string; description?: string; audience?: string };
-type Shown = { session: string; tabUrl: string };
 type StepState = "ok" | "error" | "retrying";
 type Summary = {
   running: boolean;
@@ -46,27 +66,22 @@ type Summary = {
 // The demo list comes from the workflow in scripts.json, so dashboards added
 // there show up in the menu automatically. The title-area copy shown above
 // each dashboard comes from demo/dashboards.json (optional per dashboard).
+// That file may also register standalone demos outside the summary workflow.
 function loadDemos(): Demo[] {
   const all = JSON.parse(readFileSync(join(VIEW_DIR, "scripts.json"), "utf8"));
-  let about: Record<string, { description?: string; audience?: string }> = {};
+  let about = {};
   try {
     about = JSON.parse(readFileSync(join(APP_DIR, "..", "dashboards.json"), "utf8"));
   } catch {
     // No descriptions: dashboards show their title only.
   }
   const wf = all.find((s: { name: string }) => s.name === WORKFLOW);
-  return (wf?.steps ?? []).map((st: { name: string; label?: string; url: string; script?: string }) => ({
-    id: st.name,
-    label: st.label || st.name,
-    url: st.url,
-    script: st.script,
-    description: about[st.name]?.description,
-    audience: about[st.name]?.audience,
-  }));
+  return buildDemoCatalog(wf?.steps ?? [], about);
 }
 
 const demos = loadDemos();
-const shown = new Map<string, Shown>();
+const shown = new Map<string, TableauSession>();
+const ensureTableauSession = createTableauSessionLoader(shown, viz);
 let summary: Summary | null = null;
 
 async function viz(
@@ -166,17 +181,8 @@ function workflowTab(url: string, since: number): string | null {
 async function showDemo(id: string, replay: boolean): Promise<Response> {
   const demo = demos.find((d) => d.id === id);
   if (!demo) return json({ error: `unknown demo: ${id}` }, 404);
-  const existing = shown.get(id);
-  if (existing && !replay) return json(existing);
-
-  const args = ["start", "--url", demo.url, "--no-open", "-f", "json"];
-  if (demo.script) args.push("--script", demo.script);
-  const r = await viz(args);
-  if (r.code !== 0) return json({ error: lastLine(r.stderr) }, 500);
-  const payload = parseJson(r.stdout);
-  const entry = { session: String(payload.session), tabUrl: String(payload.tabUrl) };
-  shown.set(id, entry);
-  return json(entry);
+  try { return json(await ensureTableauSession(demo, replay)); }
+  catch (err) { return json({ error: (err as Error).message }, 500); }
 }
 
 async function waitReady(session: string): Promise<Response> {
@@ -219,7 +225,7 @@ function workflowReportUrl(stdout: string): string | null {
 function summaryStatus(): Response {
   if (!summary) return json({ running: false, steps: [] });
   const since = summary.startedAt - 1000;
-  const steps = demos.map((d) => ({
+  const steps = demos.filter(d => d.inSummary).map((d) => ({
     id: d.id,
     label: d.label,
     tabUrl: workflowTab(d.url, since),
@@ -234,7 +240,7 @@ function summaryStatus(): Response {
 // chat UI) never depends on which agent is running.
 
 // The dashboard on screen when a question was asked.
-type ChatContext = { id: string; name: string };
+type ChatContext = { id: string; name: string; source?: "tableau" | "owid" | "world-bank" };
 // `context`: the dashboards a question was about (older chats saved one object).
 // `files`: CSV files attached to the question.
 type ChatFile = { id: string; name: string; rows: number; columns: number };
@@ -244,6 +250,7 @@ type Chat = {
   title: string;
   sessionId: string | null; // the agent's own conversation id, for follow-ups
   agent?: string; // which agent sessionId belongs to (chats before Codex: Claude)
+  source?: "tableau" | "owid" | "world-bank";
   createdAt: number;
   updatedAt: number;
   messages: ChatMessage[];
@@ -1042,7 +1049,7 @@ function contextFor(ids: unknown): ChatContext[] {
   const list = Array.isArray(ids) ? ids : ids ? [ids] : [];
   return demos
     .filter((d) => list.includes(d.id))
-    .map((d) => ({ id: d.id, name: "Superstore " + d.label.split(" — ")[0] }));
+    .map((d) => ({ id: d.id, name: d.contextName, source: "tableau" as const }));
 }
 
 // Tells the agent which dashboards to answer from. The saved message keeps
@@ -1054,8 +1061,10 @@ function withContext(text: string, context: ChatContext[]): string {
     return `${c.name}${session ? ` (dashboard session ${session})` : " (opening in the demo window; wait for it with tableau-viz.sh ls)"}`;
   });
   const which = named.length === 1 ? `the ${named[0]} dashboard` : `these dashboards: ${named.join("; ")}`;
-  return `[Context: the presenter wants answers from ${which}. `
-    + `Answer from ${context.length === 1 ? "it" : "them"} unless the question clearly asks about something else.]\n\n${text}`;
+  const notes = context.map(c => demos.find(d => d.id === c.id)).filter((d): d is Demo => Boolean(d))
+    .map(d => `${d.contextName}: ${demoSourceContext(d)}`).join("\n");
+  return `[Source: Tableau Public. This is the only active provider for this message. Ignore OWID and World Bank data from earlier messages. Context: the presenter wants answers from ${which}. `
+    + `Answer from ${context.length === 1 ? "it" : "them"} unless the question clearly asks about something else.]\n${notes}\n\n${text}`;
 }
 
 // --- CSV uploads ----------------------------------------------------------------
@@ -1134,13 +1143,32 @@ async function sendMessage(chat: Chat, req: Request): Promise<Response> {
   const current = agent;
   if (!current) return json({ error: "No AI agent is running with this demo." }, 503);
   if (running.has(chat.id)) return json({ error: "Tabby is still answering in this chat." }, 409);
-  const body = (await req.json().catch(() => ({}))) as { text?: string; context?: string | string[]; files?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { text?: string; context?: string | string[]; files?: unknown; source?: unknown; owidScope?: unknown; worldBankScope?: unknown; snapshotId?: unknown };
+  const source = body.source ?? "tableau"; // older clients only know Tableau
+  if (source !== "tableau" && source !== "owid" && source !== "world-bank") return json({ error: "Choose a source from the sidebar." }, 400);
+  const requested = Array.isArray(body.context) ? body.context : body.context ? [body.context] : [];
+  if (requested.some((id) => source === "owid" ? id !== OWID_ID : source === "world-bank" ? id !== WORLD_BANK_ID : !demos.some((d) => d.id === id))) {
+    return json({ error: "Use one data source at a time. Choose a provider in the sidebar." }, 400);
+  }
+  let prepared: PreparedOwid | undefined;
+  if (source === "owid") {
+    try { prepared = owid.prepare(body.owidScope, body.snapshotId); }
+    catch (err) { return json({ error: (err as Error).message }, 400); }
+  }
+  let preparedWorldBank: PreparedWorldBank | undefined;
+  if (source === "world-bank") {
+    try { preparedWorldBank = worldBank.prepare(body.worldBankScope, body.snapshotId); }
+    catch (err) { return json({ error: (err as Error).message }, 400); }
+  }
   const text = String(body.text ?? "").trim();
   const ids = Array.isArray(body.files) ? body.files.slice(0, MAX_FILES_PER_MESSAGE) : [];
   const uploads = ids.map(loadUpload).filter((u): u is Upload => !!u);
   if (ids.length && uploads.length < ids.length) return json({ error: "An attached file is no longer available. Attach it again." }, 410);
   if (!text && !uploads.length) return json({ error: "empty message" }, 400);
-  const context = contextFor(body.context);
+  const context: ChatContext[] = prepared
+    ? [{ id: OWID_ID, source: "owid", name: `OWID · Life expectancy · ${prepared.analysis.label}` }]
+    : preparedWorldBank ? [{ id: WORLD_BANK_ID, source: "world-bank", name: `World Bank · GDP per capita · ${preparedWorldBank.analysis.label}` }]
+    : contextFor(body.context);
   const files: ChatFile[] = uploads.map(({ id, name, rows, columns }) => ({ id, name, rows, columns }));
   // A file sent without a question: ask for an overview.
   const question = text || `Give me a quick overview of ${uploads.length === 1 ? "this file" : "these files"}: what's in it and what stands out.`;
@@ -1152,8 +1180,9 @@ async function sendMessage(chat: Chat, req: Request): Promise<Response> {
   chat.updatedAt = now;
   // A conversation id only means something to the agent that made it; after
   // switching agents, a follow-up starts a new conversation.
-  if (chat.sessionId && (chat.agent ?? "claude") !== current.id) chat.sessionId = null;
+  if (chat.sessionId && ((chat.agent ?? "claude") !== current.id || (chat.source ?? "tableau") !== source)) chat.sessionId = null;
   chat.agent = current.id;
+  chat.source = source;
   saveChats();
 
   const enc = new TextEncoder();
@@ -1166,8 +1195,14 @@ async function sendMessage(chat: Chat, req: Request): Promise<Response> {
         try { controller.enqueue(enc.encode(chunk)); } catch { open = false; }
       };
       ping = setInterval(() => write(": ping\n\n"), 15000);
-      const run = current.adapter(withContext(withFiles(question, uploads), context), chat.sessionId, (e) => {
+      const prompt = prepared
+        ? `${owidPrompt(prepared, CSV_TOOL)}\n\n${withFiles(question, uploads)}`
+        : preparedWorldBank ? `${worldBankPrompt(preparedWorldBank, CSV_TOOL)}\n\n${withFiles(question, uploads)}`
+        : withContext(withFiles(question, uploads), context);
+      const run = current.adapter(prompt, chat.sessionId, (e) => {
         if (e.type === "done" || e.type === "error") {
+          if (e.type === "done" && prepared) e = { ...e, text: e.text + owidProvenance(prepared.analysis) };
+          if (e.type === "done" && preparedWorldBank) e = { ...e, text: e.text + worldBankProvenance(preparedWorldBank.analysis) };
           chat.sessionId = e.sessionId ?? chat.sessionId;
           if (e.type === "error") {
             const known = explainAgentError(current, e.message);
@@ -1205,7 +1240,10 @@ async function sendMessage(chat: Chat, req: Request): Promise<Response> {
 const REPORT_TITLE = "Superstore daily executive summary";
 const pdfUnavailableReason = () => pdfExportUnavailableReason()
   ?? (findChrome() ? null : "Install Google Chrome to download PDF.");
-const downloadReport = createReportDownloader({ artifactsDir: ARTIFACTS_DIR, exportPdf, pdfUnavailableReason });
+const reportDownloaders = new Map(demoThemes.choices.map(({ id }) => [id, createReportDownloader({
+  artifactsDir: ARTIFACTS_DIR, exportPdf, pdfUnavailableReason,
+  transformHtml: createReportStyler(demoThemes.get(id)!),
+})]));
 
 // Stop answering agents when the demo ends.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
@@ -1224,24 +1262,78 @@ Bun.serve({
     const { pathname } = url;
 
     if (pathname === "/") {
-      return new Response(Bun.file(join(APP_DIR, "index.html")), {
+      const appearance = url.searchParams.get("appearance");
+      const pages = themedPages.get(demoThemes.get(url.searchParams.get("theme"))?.id ?? theme.brand.id)!;
+      const page = appearance === "light" || appearance === "dark" ? pages[appearance] : pages.system;
+      return new Response(page, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
+    }
+    if (pathname === "/api/demo-theme") {
+      if (req.method !== "GET") return json({ error: "Use GET to select a demo theme." }, 405);
+      const appearance = url.searchParams.get("appearance");
+      const bundle = demoThemes.bundle(url.searchParams.get("id") ?? "", appearance === "light" || appearance === "dark" ? appearance : undefined);
+      return bundle ? new Response(JSON.stringify(bundle), { headers: { "content-type": "application/json", "cache-control": "no-store" } })
+        : json({ error: "Demo theme is unavailable." }, 404);
+    }
+    if (pathname === "/demo-theme-switcher.js") {
+      return demoThemes.enabled ? new Response(Bun.file(join(APP_DIR, "demo-theme-switcher.js")),
+        { headers: { "content-type": "text/javascript; charset=utf-8" } }) : new Response("", { status: 404 });
+    }
+    if (pathname === "/app.css") {
+      return new Response(Bun.file(join(APP_DIR, "app.css")), {
+        headers: { "content-type": "text/css; charset=utf-8" },
+      });
+    }
+    // Only flat asset names from the selected package can be served here.
+    // No arbitrary filesystem or directory paths are accepted.
+    const themeAsset = pathname.match(/^\/theme-assets\/(?:(?<brand>[a-z][a-z0-9-]{0,63})\/)?(?<file>[a-zA-Z0-9_-]+\.(?:css|svg|png|webp|woff2))$/);
+    if (themeAsset) {
+      const brand = demoThemes.get(themeAsset.groups?.brand);
+      if (!brand) return new Response("", { status: 404 });
+      const asset = Bun.file(join(APP_DIR, "themes", brand.id, "assets", themeAsset.groups!.file));
+      return await asset.exists() ? new Response(asset) : new Response("", { status: 404 });
     }
     if (pathname === "/logo.svg") {
       const logo = Bun.file(join(APP_DIR, "logo.svg"));
       return (await logo.exists()) ? new Response(logo) : new Response("", { status: 404 });
     }
+    if (pathname === "/world-bank-chart.js") {
+      return new Response(Bun.file(join(APP_DIR, "world-bank-chart.js")), { headers: { "content-type": "text/javascript; charset=utf-8" } });
+    }
     if (pathname === "/api/config") {
       await firstPick;
       return json({
         app: "tabby",
+        theme: theme.brand.id,
+        demoThemes: { enabled: demoThemes.enabled, choices: demoThemes.enabled ? demoThemes.choices : [] },
         agent: agent?.name ?? "",
         chat: Boolean(agent),
         pdf: !pdfUnavailableReason(),
         pdfUnavailableReason: pdfUnavailableReason(),
-        demos: demos.map(({ id, label, description, audience }) => ({ id, label, description, audience })),
+        demos: demos.map(({ id, label, description, audience, kicker, contextName, inSummary, sourceNote, sourceUrl, suggestions }) =>
+          ({ id, label, description, audience, kicker, contextName, inSummary, sourceNote, sourceUrl, suggestions })),
       });
+    }
+    if (pathname === "/api/owid/life-expectancy" && req.method === "GET"
+      || pathname === "/api/owid/life-expectancy/refresh" && req.method === "POST") {
+      try { return json(await owid.load(req.method === "POST")); }
+      catch (err) { return json({ error: `Life expectancy data could not be loaded: ${(err as Error).message}` }, 503); }
+    }
+    if (pathname === "/api/owid/life-expectancy/scope" && req.method === "POST") {
+      const body = await req.json().catch(() => null);
+      try { return json(owid.prepare(body?.scope, body?.snapshotId).analysis); }
+      catch (err) { return json({ error: (err as Error).message }, 400); }
+    }
+    if (pathname === "/api/world-bank/gdp-per-capita" && req.method === "GET"
+      || pathname === "/api/world-bank/gdp-per-capita/refresh" && req.method === "POST") {
+      try { return json(await worldBank.load(req.method === "POST")); }
+      catch (err) { return json({ error: `GDP per capita data could not be loaded: ${(err as Error).message}` }, 503); }
+    }
+    if (pathname === "/api/world-bank/gdp-per-capita/scope" && req.method === "POST") {
+      const body = await req.json().catch(() => null);
+      try { return json(worldBank.prepare(body?.scope, body?.snapshotId).analysis); }
+      catch (err) { return json({ error: (err as Error).message }, 400); }
     }
     const showMatch = pathname.match(/^\/api\/show\/([a-zA-Z0-9_-]+)$/);
     if (showMatch && req.method === "POST") {
@@ -1254,8 +1346,18 @@ Bun.serve({
     if (pathname === "/api/summary") {
       return req.method === "POST" ? startSummary() : summaryStatus();
     }
+    if (pathname === "/api/report/view") {
+      if (req.method !== "GET") return json({ error: "Use GET to open a report." }, 405);
+      const brand = demoThemes.get(url.searchParams.get("theme"));
+      if (!brand) return json({ error: "Theme is unavailable." }, 404);
+      const downloadReport = reportDownloaders.get(brand.id)!;
+      return downloadReport(url.searchParams.get("name") ?? "", "view");
+    }
     if (pathname === "/api/report/download") {
       if (req.method !== "GET") return json({ error: "Use GET to download a report." }, 405);
+      const brand = demoThemes.get(url.searchParams.get("theme"));
+      if (!brand) return json({ error: "Theme is unavailable." }, 404);
+      const downloadReport = reportDownloaders.get(brand.id)!;
       const name = url.searchParams.get("name");
       const htmlName = name ?? summary?.reportUrl?.split("/").pop() ?? "";
       if (!htmlName) return json({ error: "The report isn't ready yet." }, 404);
