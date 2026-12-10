@@ -4,7 +4,7 @@
 
 The [Aetna package](app/themes/aetna/README.md) adapts public Anatomy light-mode
 tokens using the existing contract, loader, switcher and report adapter. The
-demo allowlist is now `action,apple,aetna`; the launch default stays Apple.
+demo allowlist is now `action,apple,aetna`; the launch default is Action.
 No changes were made to the approved Apple package or its baseline. Aetna's
 package awaits user visual review before an approved baseline is captured.
 
@@ -108,9 +108,9 @@ package snapshot and comparison reference are saved in
 `demo/tabby-demo.conf` enables the presentation-only picker with:
 
 ```ini
-THEME=apple
+THEME=action
 DEMO_THEME_SWITCHER=1
-DEMO_THEMES=action,apple
+DEMO_THEMES=action,apple,aetna
 ```
 
 The gear beside **Tabby** in the sidebar opens Settings. Its **Demo theme** selector switches the package in place. Chat drafts,

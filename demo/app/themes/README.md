@@ -5,8 +5,7 @@ deliberate light appearance, purple actions, locally served CVS Health Sans,
 and the optional floating-surface recipe. It adds no runtime dependency.
 
 The application shell loads a local, versioned brand package before returning
-HTML. Action is the fallback; demo launch settings currently select Apple for
-review. No frontend framework, build step, or additional dependency is required.
+HTML. Action is the default launch theme and the fallback. No frontend framework, build step, or additional dependency is required.
 
 ```text
 app/

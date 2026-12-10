@@ -4,7 +4,7 @@
 
 In **Settings → Demo theme**, select **Aetna** to review the light Anatomy-based
 package alongside Action and Apple. See the [package mapping](app/themes/aetna/README.md).
-The launch default remains Apple; `TABBY_THEME=aetna` selects Aetna on startup.
+The launch default is Action; `TABBY_THEME=aetna` selects Aetna on startup.
 
 The homepage offers **Hospital operations → Explore dashboard** directly,
 opening **Hospital ER**, a public dashboard by Shreya Arya using synthetic Real
@@ -24,7 +24,7 @@ The executive summary still covers only the six Superstore dashboards.
 
 
 The app shell supports local company theme packages. The demo settings currently
-select Apple for review; Action remains the fallback. Set `THEME=<package-id>` in
+select Action by default; Action is also the fallback. Set `THEME=<package-id>` in
 `tabby-demo.conf`, or override it with `TABBY_THEME=<package-id>` before starting
 the server. See [theme packages](app/themes/README.md) for the contract, validation,
 fallback behavior, assets, and steps for adding a company. Embedded dashboards

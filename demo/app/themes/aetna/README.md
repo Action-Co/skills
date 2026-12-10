@@ -145,5 +145,5 @@ were verified; all 91 TypeScript tests passed. The Python check collected no tes
 
 Next session: continue visual review before freezing a baseline. Recent reports,
 toolbar simplification and shorter visible chat history remain ideas for review,
-not implemented features. The existing launch default is Apple; select Aetna in
+not implemented features. The launch default is Action; select Aetna in
 Settings or use `TABBY_THEME=aetna` for the Aetna presentation.

@@ -7,8 +7,8 @@ Tabby's browser UI; it does not reproduce a verified internal Apple system.
 The approved package snapshot and visual reference are saved in
 [the December 8 baseline](baselines/2026-12-08/BASELINE.md).
 
-The local demo settings select `THEME=apple`. `TABBY_THEME=action` overrides that
-setting to restore Action. Restart after package or HTML edits.
+The local demo settings select `THEME=action`. Select Apple in Settings or use
+`TABBY_THEME=apple` to override the launch setting. Restart after package or HTML edits.
 
 ## Current visual direction
 
