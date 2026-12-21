@@ -97,3 +97,61 @@ test("failed PDF conversion leaves HTML downloadable and allows another attempt"
   expect((await download("region.html", "pdf")).status).toBe(200);
   expect(exports).toBe(2);
 }));
+
+test("themed view/download/PDF share content, preserve originals, and cache by themed bytes", () => withReports(async dir => {
+  const original = await Bun.file(join(dir, "region.html")).text();
+  await writeFile(join(dir, "region.pdf"), "%PDF-old-action");
+  let palette = "apple-dark";
+  let exports = 0;
+  const inputs: string[] = [];
+  const download = createReportDownloader({
+    artifactsDir: dir, pdfUnavailableReason: () => null,
+    transformHtml: async html => `<html><head><style>${palette}</style></head><body>${html}</body></html>`,
+    exportPdf: async (html, pdf) => {
+      exports++;
+      const input = await Bun.file(html).text();
+      expect(input).toContain("apple-dark");
+      expect(input).toContain('<base href="file:');
+      inputs.push(html);
+      await writeFile(pdf, "%PDF-new-apple");
+    },
+  });
+  const view = await download("region.html", "view");
+  expect(view.headers.get("content-disposition")).toStartWith("inline");
+  expect(view.headers.get("content-security-policy")).toContain("script-src 'none'");
+  const rendered = await view.text();
+  expect(await (await download("region.html", "html")).text()).toBe(rendered);
+  const pdfs = await Promise.all([download("region.html", "pdf"), download("region.html", "pdf")]);
+  expect(exports).toBe(1);
+  expect(await pdfs[0].text()).toBe("%PDF-new-apple");
+  expect(await (await download("region.html", "pdf")).text()).toBe("%PDF-new-apple");
+  expect(exports).toBe(1);
+  palette = "apple-dark-revised";
+  expect((await download("region.html", "pdf")).status).toBe(200);
+  expect(exports).toBe(2);
+  expect(await Bun.file(join(dir, "region.html")).text()).toBe(original);
+  expect(await Bun.file(join(dir, "region.pdf")).text()).toBe("%PDF-old-action");
+  for (const input of inputs) expect(await Bun.file(input).exists()).toBe(false);
+  expect((await download("../region.html", "view")).status).toBe(400);
+}));
+
+test("a failed themed print cleans temporary files and permits HTML and a PDF retry", () => withReports(async dir => {
+  let calls = 0;
+  const paths: string[] = [];
+  const download = createReportDownloader({
+    artifactsDir: dir, pdfUnavailableReason: () => null,
+    transformHtml: async html => `<html><head></head><body>${html}</body></html>`,
+    exportPdf: async (input, output) => {
+      paths.push(input);
+      if (++calls === 1) throw new Error("Example print failure");
+      await writeFile(output, "%PDF-retry");
+    },
+  });
+  expect((await download("region.html", "pdf")).status).toBe(500);
+  expect((await download("region.html", "html")).status).toBe(200);
+  expect((await download("region.html", "pdf")).status).toBe(200);
+  expect(calls).toBe(2);
+  for (const path of paths) expect(await Bun.file(path).exists()).toBe(false);
+  await symlink("/etc/hosts", join(dir, "outside.html"));
+  expect((await download("outside.html", "view")).status).toBe(404);
+}));

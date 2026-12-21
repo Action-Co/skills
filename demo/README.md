@@ -1,29 +1,145 @@
 # Tabby demo launcher
 
-Runs the Superstore demo on Tableau Public. No Tableau sign-in, no `.env` file, and no AI agent required.
+## Aetna and healthcare examples
+
+In **Settings → Demo theme**, select **Aetna** to review the light Anatomy-based
+package alongside Action and Apple. See the [package mapping](app/themes/aetna/README.md).
+The launch default is Action; `TABBY_THEME=aetna` selects Aetna on startup.
+
+The homepage offers **Hospital operations → Explore dashboard** directly,
+opening **Hospital ER**, a public dashboard by Shreya Arya using synthetic Real
+World Fake Data. It is the only featured homepage demo. Superstore, Life
+expectancy and GDP per capita remain available through the sidebar. The shorter
+homepage introduction keeps instructions and assistant requirements inside an
+initially expanded **How it works** disclosure below the featured area.
+The **Questions to explore** section below the featured demo provides three
+examples about prior-period KPIs, referral mix and an operations briefing. Select
+a question card to open Hospital ER and prefill a fresh Ask Tabby draft. You can
+edit it and select Send when ready; choosing a card never sends a message or
+creates a saved chat automatically. Ask Tabby offers
+context-specific KPI, referral and operations-report prompts. It is not Aetna
+data. The existing **Life expectancy** source also offers a population-health
+briefing prompt. See [healthcare source notes and walkthrough](docs/healthcare-er.md).
+The executive summary still covers only the six Superstore dashboards.
+
+
+The app shell supports local company theme packages. The demo settings currently
+select Action by default; Action is also the fallback. Set `THEME=<package-id>` in
+`tabby-demo.conf`, or override it with `TABBY_THEME=<package-id>` before starting
+the server. See [theme packages](app/themes/README.md) for the contract, validation,
+fallback behavior, assets, and steps for adding a company. Embedded dashboards
+retain their own styling. Reports opened or downloaded through Tabby use the
+active company package, with a light palette for print/PDF.
+
+Runs the Superstore demo on Tableau Public, the Our World in Data life expectancy chart,
+and the World Bank GDP per capita demo. These public sources need no provider sign-in
+or `.env` file. Viewing charts does not
+require an AI agent; Ask Tabby uses your configured assistant.
+
+For the selection rationale and integration boundaries, see the draft
+[external data source exploration](docs/data-source-exploration.md).
+
+## Choosing a data source
+
+The homepage features **Hospital operations → Explore dashboard**. To explore
+another source, use the sidebar's **Data source** dropdown and select a dashboard
+or chart below it. The Tableau menu also includes the executive summary.
+Return to **Welcome** at any time to reopen the featured healthcare demo.
+
+**Welcome** stays at the top of the sidebar. One compact **Data source** dropdown
+underneath it switches between
+**Tableau Public**, **Our World in Data**, and **World Bank**. One provider is active at a time.
+The selected provider's dashboards appear directly below, without a repeated
+source heading. Old source-group collapse preferences do not hide these rows;
+Ask Tabby's conversation history retains its own collapse control.
+The chart changes and the chat's **Using** label follows. Existing messages stay
+in the chat, with a context divider before the next question. Switching providers
+starts a fresh assistant session so prior-source data is not silently reused.
+Returning to a Tableau dashboard checks its live session. Healthy dashboards
+keep their filters; a missing or disconnected session is reopened automatically.
+
+For **Our World in Data**, Life expectancy opens beside chat when an assistant
+is available. The initial comparison is Canada, Japan, and the United States,
+2000–2020. The country selector shows the selected names on one row. Open it to
+search countries by name or code and select a result to add a country chip.
+Remove a chip with its × button inside the dropdown. The picker also supports
+arrow keys and Enter; Escape closes it. Select up to 10 countries and a year range, then choose
+**Apply scope**.
+Sending is paused while changes are unapplied or data is unavailable. A question
+that needs other countries or years requires applying a new scope first.
+
+The chart remains interactive. Its own country selectors, tabs, and timeline do
+not update Tabby's analysis scope. **Reset chart to scope**, or send a question,
+to restore the chart to the applied comparison. Answers query a dated CSV extract
+and include their scope, retrieval time, source citation, and missing-data limits.
+The live chart can be revised separately; identical revision matching is not guaranteed.
+
+All three providers use the same inset chart container, rounded border, and
+outer spacing. On smaller windows the shared spacing reduces to preserve room
+for the visualization. The OWID demo scrolls vertically, with a minimum chart
+height and extra space below it when chat is closed so its footer and controls
+can scroll above the floating **Ask Tabby** button.
+
+**Refresh data** retrieves a new extract and reapplies the scope. If refreshing
+fails, answers remain paused until data and scope are ready. An offline interactive
+chart and automatic readback of native chart selections are not supported.
+
+OWID does not require a login or API key. Tabby embeds the hosted chart and queries
+its published data, rather than redistributing OWID's charting software. Retain
+the source citations when sharing results. See [OWID's reuse guidance](https://ourworldindata.org/faqs).
+
+## World Bank GDP per capita
+
+Choose **Open** beside **GDP per capita** on the home page, or **World Bank** in the sidebar.
+It starts with Canada, Japan, and the United States for 2000–2020, using
+[GDP per capita (constant 2015 US$)](https://data.worldbank.org/indicator/NY.GDP.PCAP.KD)
+from World Development Indicators (source 2). This is inflation-adjusted output
+per person, rather than household income or a purchasing-power-parity measure.
+
+The compact searchable country selector supports up to ten countries. Change
+countries or years, then select **Apply scope**. Unapplied edits pause answers.
+The locally rendered chart and Tabby's SQL analysis use the exact same immutable
+snapshot and applied scope. Hover the chart or use **Explore year** with the arrow
+keys to inspect values; this does not change the scope. **View scoped data** opens
+the accessible observation table. Missing values appear as gaps and explicit
+missing observations, and are never interpolated or replaced by zero.
+
+**Refresh data** retrieves the indicator metadata, country catalog, and every
+observation page again. It verifies pagination and source update consistency.
+Prior snapshots and extracts remain available to existing questions. Source
+attribution, CC BY 4.0, units, retrieval time, and the World Bank update date are
+shown with results. The source API requires no key or visitor account.
+
+World Bank caches are saved in `view-tableau-dashboard/temp/world-bank/` (ignored
+by git). They are separate from uploaded files and retained when a chat is deleted.
+The active catalog is loaded on demand, with up to eight in-memory snapshots.
+New data requests need network access; an already loaded chart uses local data.
 
 ## Running the demo
 
 1. Open this `demo` folder in Finder.
 2. Double-click **Start Tabby Demo.command**. The Tabby demo window opens on the welcome page.
-3. The Superstore Overview dashboard loads and runs in the background while the welcome page shows its progress. Choose **View Superstore Overview** when you're ready to show it.
+3. Select **Explore dashboard** in the homepage's Hospital operations card.
+   Other demos and the executive summary are available in the sidebar. Views
+   load when selected; the homepage no longer starts an unrelated Superstore
+   dashboard in the background.
 4. Use the side panel to pick a demo:
-   - **Executive summary** runs all six Superstore dashboards side by side, then shows the report. Once it's ready, **Download → HTML** or **PDF** next to the Report tab saves it with the Action brand. HTML works without Chrome; PDF needs Google Chrome and an unrestricted Tabby host.
+   - **Executive summary** runs all six Superstore dashboards side by side, then shows the report. Once it's ready, **Download → HTML** or **PDF** next to the Report tab saves it with the active company theme. HTML works without Chrome; PDF needs Google Chrome and an unrestricted Tabby host.
    - **Overview, Customers, Shipping, Commission Model, Product, Performance** each open one dashboard and drive it on screen. **Run again** replays it. Above each dashboard is its title, a short description of what it shows, and who uses it.
    - **Welcome** goes back to the intro.
 
-   The menu button at the top left hides or shows the side panel. The upper right shows what's on screen now. Each menu group (**Superstore demos**, **Ask Tabby**) collapses with a click on its heading.
+   The menu button at the top left hides or shows the side panel. The upper right shows what's on screen now. The source dropdown remains above the scrolling dashboard menu. **Ask Tabby** history still collapses with a click on its heading.
 5. To ask Tabby questions, Ask Tabby needs an AI agent. The first time, choose **Set up Ask Tabby** in the lower left and pick **ChatGPT** or **Claude**. Tabby installs the agent (about a minute, no admin password) and opens a browser to sign in with that account. When the browser says you're signed in, come back to the Tabby window. Tabby then asks the agent a test question to make sure your account can really use it (signing in to ChatGPT doesn't mean the plan includes Codex), and Ask Tabby turns on by itself. This happens once per Mac.
 
    To change assistants later, choose **Switch AI assistant** in the lower left. The one in use is marked; one that's already installed and signed in switches right away, and one that isn't goes through the same install and sign-in. Past chats stay, and a follow-up in a past chat starts a new conversation with the new assistant. If switching fails, Ask Tabby keeps the assistant it had.
 
-   Once an agent is set up, ask Tabby questions. Tabby answers from the dashboards that are open and drives them on screen while it works.
+   Once an agent is set up, ask Tabby questions. For Tableau, Tabby answers from the selected dashboards and drives them on screen. For OWID, it queries the applied country/year extract beside the interactive chart.
    - The **Ask Tabby** button in the lower right opens the chat beside the current dashboard, and Tabby answers about that dashboard. A "Looking at …" tag above the question box shows which one; select its × to ask about anything instead. Pick another dashboard while the chat is open and the tag follows, with a divider in the conversation where the dashboard changed.
    - **New chat** in the side panel opens Ask Tabby as a full page: a question box with sample questions to start from. The side chat closes while the full page is showing.
    - On the full page, **Add dashboards** above the question box lists every Superstore dashboard. Pick one or more and Tabby answers from them together; one that isn't open yet loads in the background. Remove one with its ×.
    - The expand button in the chat switches between the side chat and the full page, keeping the same conversation. The dashboards keep running underneath.
    - Past chats are listed under **Ask Tabby** in the side panel. Pick one to open it full page and ask a follow-up.
-   - Ask Tabby for a report ("make a report on profit by region I can share") and it builds an Action-branded report with **Open report**, **HTML**, and **PDF** buttons in the chat. HTML downloads a shareable `.html` file. PDF is created only when clicked; it is disabled if Chrome is unavailable or the host is sandboxed. Tabby drafts reports in `reports/` (ignored by git).
+   - Ask Tabby for a report ("make a report on profit by region I can share") and it builds a report with **Open report**, **HTML**, and **PDF** buttons in the chat. These use the active company theme. HTML downloads a shareable `.html` file. PDF uses the package's light print palette and is created only when clicked; it is disabled if Chrome is unavailable or the host is sandboxed. Tabby drafts reports in `reports/` (ignored by git).
    - To analyze your own data, attach CSV files with the paperclip in the question box, or drag them onto the chat (up to 5 per question, 50 MB each). Each file shows its row and column count once it's uploaded. Ask a question about it, or send it with no question for a quick overview. Tabby can combine a file with the dashboards ("compare this target sheet with actual sales by region"), and the file stays available for follow-ups in that chat.
    - To delete a chat, hover over it in the side panel and choose the trash icon, or use the trash icon at the top of an open chat. Tabby asks before deleting.
    - **Stop** ends an answer early.
@@ -112,6 +228,9 @@ The first launch installs Bun if needed (it asks first) and the dashboard compon
 - `Start Tabby Demo.command`: starts the demo window, installing Bun first if needed.
 - `app/server.ts`: the demo window's local server (127.0.0.1 only). It runs the view-tableau-dashboard CLI for the page, picks and runs the AI agent for Ask Tabby, and installs and signs in to an agent for Set up Ask Tabby.
 - `app/index.html`: the demo window: welcome page, side panel, dashboard area and Ask Tabby chat. Action-branded.
+- `app/owid.ts`: the fixed life expectancy data endpoints, bounded downloads, schema checks, country/year scope, immutable extracts, and answer provenance.
+- `app/world-bank.ts`: the fixed GDP indicator, paginated downloads, country catalog, immutable scoped extracts, and answer provenance.
+- `app/world-bank-chart.js`: the interactive chart, keyboard year explorer, and accessible data table, rendered from the applied extract.
 - `opening-prompt.md`: the agent's instructions for every chat. Plain text, shared by every agent.
 - `dashboards.json`: the description and audience shown above each dashboard, keyed by the dashboard's name in `scripts.json`. Edit with any text editor. A dashboard without an entry shows its title only.
 - `tabby-demo.conf`: which agent to use.
@@ -124,6 +243,13 @@ The demo list comes from the `daily-executive-summary` workflow in `view-tableau
 Ask Tabby chats are saved in `plugins/tableau-analytics/skills/view-tableau-dashboard/temp/chats.json` (ignored by git). Delete that file to clear every chat at once.
 
 CSV files attached in Ask Tabby are saved in `view-tableau-dashboard/temp/uploads/` (ignored by git), one folder per file. Deleting a chat deletes its files, and a file removed before sending is deleted right away.
+
+OWID metadata and scoped CSV extracts are saved in `view-tableau-dashboard/temp/owid/`
+(ignored by git). They are shared source caches, separate from uploaded personal
+files, and are retained when a chat is deleted. Each extract is addressed by the
+data/metadata hash and normalized scope; refreshing does not overwrite different
+snapshots. The active catalog is loaded on demand and retained for the server's
+lifetime, with up to eight snapshots available for scope requests.
 
 The executive summary sets `TABLEAU_VIZ_NO_OPEN=1` so the workflow shows its dashboards and report inside the demo window instead of opening browser tabs. The view-tableau-dashboard skill honors that variable in `openBrowser()`.
 

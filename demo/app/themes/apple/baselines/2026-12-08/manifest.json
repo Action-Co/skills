@@ -1,0 +1,32 @@
+{
+  "baselineId": "apple-2026-12-08",
+  "approvedOn": "2026-12-08",
+  "approval": "User-approved Tabby Apple theme baseline",
+  "packageId": "apple",
+  "activeTokenPreset": "gradient",
+  "statusAccentDark": "#0091FF",
+  "sourceRevision": "c4949ca266e0015434ee2a54f13867e1c6b7d5c3",
+  "sourceState": "Working-tree snapshot; renderer hashes include uncommitted implementation changes.",
+  "files": {
+    "brand.json": "2bca18e850534e7c43f6b5b92c03b9521b2dfd989c39529dd056243c0b913aba",
+    "preview.jpg": "90e7530a890eca042f127426773f2245efdcee47f5369422592dfc92213f12f5"
+  },
+  "rendererSha256": {
+    "demo/app/theme.ts": "8f57677b0d8ca80f72a960496dfb341733743f2fa7b326347f6f53ec0c07a98b",
+    "demo/app/theme-token-spec.ts": "9200ced4f1f5f2f8f54d87129519ea840d1b5bcfb3f06b1a092ef1ef0ee9289b",
+    "demo/app/app.css": "afea42b34c4b1d9cc971b80454ab43cb9a9d10216d2f8073c2e491c3951a09e4",
+    "demo/app/index.html": "72290d6ae033e75522e4ed541a3d79e8c0b09987e7cb1fa8d8bdc79ba31348a2",
+    "demo/app/report-theme.ts": "7fe801c1978c6984d6a7ff501c75f46d81077b7b688686ff96c6f07ed0cf0e3f",
+    "demo/app/report.css": "d59131d7dcb08eb7e508b1c522062c0bcb4397f21ffedb198abe0543f600faed",
+    "demo/app/report-downloads.ts": "31edd17b68cb8cc6f7ee463e5b2193dba1b89f1d65991412e8d4263f1793c231",
+    "demo/app/server.ts": "ca92b10adb59858767a43e9da35d317e6359827c1b0312601a6ef7b9cbfb3af9"
+  },
+  "visualReference": {
+    "file": "preview.jpg",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "screen": "Welcome, dark appearance"
+  }
+}

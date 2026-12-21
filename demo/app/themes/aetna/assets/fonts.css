@@ -1,0 +1,8 @@
+/* Source: https://storybook.aetnadigital.com/fonts.css, reviewed 2026-12-09. */
+@font-face {
+  font-family: "CVS Health Sans";
+  src: url("cvs-health-sans.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-style: normal;
+  font-display: swap;
+}
